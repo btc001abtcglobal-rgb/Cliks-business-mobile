@@ -1,0 +1,795 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:btc_business/features/finance/sales/repository/sales_repository.dart';
+import 'package:btc_business/features/finance/expenses/repository/expenses_repository.dart';
+import 'package:btc_business/features/finance/expenses/models/expense_voucher.dart';
+import 'package:btc_business/features/finance/purchases/repository/purchases_repository.dart';
+import 'package:btc_business/features/wallet/segregated_wallet/bloc/segregated_wallet_bloc.dart';
+import 'package:btc_business/features/wallet/segregated_wallet/bloc/segregated_wallet_event.dart';
+import 'package:btc_business/features/wallet/segregated_wallet/bloc/segregated_wallet_state.dart';
+
+class DashboardScreen extends StatefulWidget {
+  const DashboardScreen({super.key});
+
+  @override
+  State<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends State<DashboardScreen> {
+  // Modern Premium Design Tokens
+  static const Color primary = Color(0xFF1B6B3A);
+  static const Color accent = Color(0xFF10B981);
+  static const Color bg = Color(0xFFF8FAFC); // Slate-50 for modern neutral feel
+  static const Color surface = Colors.white;
+  static const Color textMain = Color(0xFF0F172A);
+  static const Color textSub = Color(0xFF64748B);
+
+  // Custom high-fidelity material theme fallbacks
+  static const Color greenTheme = Color(0xFF10B981);
+  static const Color redTheme = Color(0xFFF43F5E);
+  static const Color amberTheme = Color(0xFFF59E0B);
+  static const Color tealTheme = Color(0xFF14B8A6);
+
+  final SalesRepository _salesRepo = SalesRepository();
+  final ExpensesRepository _expensesRepo = ExpensesRepository();
+  final PurchasesRepository _purchasesRepo = PurchasesRepository();
+
+  bool _isLoading = true;
+  String? _errorMessage;
+
+  double _totalSales = 0.0;
+  double _totalExpenses = 0.0;
+  double _totalPurchases = 0.0;
+  double _netProfit = 0.0;
+  List<DashboardTransaction> _recentTransactions = [];
+
+  @override
+  void initState() {
+    super.initState();
+    print('DashboardScreen: initState called');
+    _loadDashboardData();
+  }
+
+  Future<void> _loadDashboardData() async {
+    print('DashboardScreen: _loadDashboardData started');
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      // 1. Fetch sales invoices
+      print('DashboardScreen: Fetching sales invoices...');
+      final invoices = await _salesRepo.getSalesInvoices();
+      print('DashboardScreen: Retrieved ${invoices.length} sales invoices');
+      final double salesSum = invoices.fold(
+        0.0,
+        (sum, item) => sum + item.totalAmount,
+      );
+      print('DashboardScreen: Total sales sum: ₹$salesSum');
+
+      // 2. Fetch expenses data
+      print('DashboardScreen: Fetching expenses data...');
+      final expensesMap = await _expensesRepo.getExpensesData();
+      final List<ExpenseVoucher> vouchers =
+          (expensesMap['vouchers'] as List?)?.cast<ExpenseVoucher>() ?? [];
+      print('DashboardScreen: Retrieved ${vouchers.length} expense vouchers');
+      final double expensesSum = vouchers.fold(
+        0.0,
+        (sum, item) => sum + item.totalPaid,
+      );
+      print('DashboardScreen: Total expenses sum: ₹$expensesSum');
+
+      // 3. Fetch purchases
+      print('DashboardScreen: Fetching purchases...');
+      final purchases = await _purchasesRepo.getPurchases();
+      print('DashboardScreen: Retrieved ${purchases.length} purchases');
+      final double purchasesSum = purchases.fold(
+        0.0,
+        (sum, item) => sum + item.grandTotal,
+      );
+      print('DashboardScreen: Total purchases sum: ₹$purchasesSum');
+
+      // 4. Calculate Net Profit
+      final double profit = salesSum - expensesSum - purchasesSum;
+      print(
+        'DashboardScreen: Net profit calculated: ₹$profit (Sales: ₹$salesSum - Expenses: ₹$expensesSum - Purchases: ₹$purchasesSum)',
+      );
+
+      // 5. Merge and compile recent transactions sorted by date
+      print('DashboardScreen: Aggregating transactions...');
+      final List<DashboardTransaction> aggregatedTxs = [];
+
+      for (var inv in invoices) {
+        print(
+          'DashboardScreen: Adding sales transaction - Client: ${inv.clientName}, Amount: ₹${inv.totalAmount}, Date: ${inv.dueDate}',
+        );
+        aggregatedTxs.add(
+          DashboardTransaction(
+            title:
+                inv.clientName.isNotEmpty ? inv.clientName : "Client Invoice",
+            subtitle: "Sales • ${inv.invoiceNo}",
+            amount: inv.totalAmount,
+            date: inv.dueDate,
+            themeColor: greenTheme,
+            icon: Icons.trending_up_rounded,
+            isCredit: true,
+          ),
+        );
+      }
+
+      for (var exp in vouchers) {
+        print(
+          'DashboardScreen: Adding expense transaction - Merchant: ${exp.merchant}, Amount: ₹${exp.totalPaid}, Date: ${exp.date}',
+        );
+        aggregatedTxs.add(
+          DashboardTransaction(
+            title: exp.merchant.isNotEmpty ? exp.merchant : exp.category,
+            subtitle: "Expense • ${exp.voucherNo}",
+            amount: exp.totalPaid,
+            date: exp.date,
+            themeColor: redTheme,
+            icon: Icons.receipt_long_rounded,
+            isCredit: false,
+          ),
+        );
+      }
+
+      for (var p in purchases) {
+        print(
+          'DashboardScreen: Adding purchase transaction - Supplier: ${p.supplierName}, Amount: ₹${p.grandTotal}, Date: ${p.purchaseDate}',
+        );
+        aggregatedTxs.add(
+          DashboardTransaction(
+            title:
+                p.supplierName.isNotEmpty ? p.supplierName : "Supplier Order",
+            subtitle: "Purchase • ${p.id}",
+            amount: p.grandTotal,
+            date: p.purchaseDate,
+            themeColor: amberTheme,
+            icon: Icons.shopping_bag_outlined,
+            isCredit: false,
+          ),
+        );
+      }
+
+      // Sort with latest first
+      aggregatedTxs.sort((a, b) => b.date.compareTo(a.date));
+      print(
+        'DashboardScreen: Total transactions aggregated: ${aggregatedTxs.length}',
+      );
+      print(
+        'DashboardScreen: Showing top ${aggregatedTxs.take(10).length} recent transactions',
+      );
+
+      setState(() {
+        _totalSales = salesSum;
+        _totalExpenses = expensesSum;
+        _totalPurchases = purchasesSum;
+        _netProfit = profit;
+        _recentTransactions = aggregatedTxs.take(10).toList(); // Show top 10
+        _isLoading = false;
+      });
+      print('DashboardScreen: Dashboard data loaded successfully');
+    } catch (e) {
+      print('DashboardScreen: ERROR loading dashboard data - $e');
+      setState(() {
+        _errorMessage =
+            "Failed to load dashboard data. Please pull down to refresh.";
+        _isLoading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    print('DashboardScreen: build called');
+    final Size size = MediaQuery.of(context).size;
+    final bool isTablet = size.width > 600;
+    print(
+      'DashboardScreen: Screen size - Width: ${size.width}, isTablet: $isTablet',
+    );
+
+    return Container(
+      color: bg,
+      child: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            // Custom Translucent App Bar
+            Container(
+              height: 64,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.02),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Row(
+                children: [
+                  Builder(
+                    builder:
+                        (context) => IconButton(
+                          onPressed: () {
+                            print('DashboardScreen: Drawer icon pressed');
+                            Scaffold.of(context).openDrawer();
+                          },
+                          icon: const Icon(
+                            Icons.sort_rounded,
+                            color: primary,
+                            size: 28,
+                          ),
+                        ),
+                  ),
+                  const Expanded(
+                    child: Center(
+                      child: Text(
+                        "Books & Records",
+                        style: TextStyle(
+                          color: textMain,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 18,
+                          letterSpacing: -0.5,
+                        ),
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () {
+                      print('DashboardScreen: Refresh button pressed');
+                      _loadDashboardData();
+                    },
+                    icon: const Icon(
+                      Icons.refresh_rounded,
+                      color: primary,
+                      size: 26,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // Body Content
+            Expanded(
+              child: RefreshIndicator(
+                color: primary,
+                onRefresh: () {
+                  print('DashboardScreen: Pull to refresh triggered');
+                  return _loadDashboardData();
+                },
+                child:
+                    _isLoading
+                        ? const Center(
+                          child: CircularProgressIndicator(
+                            valueColor: AlwaysStoppedAnimation<Color>(primary),
+                          ),
+                        )
+                        : _errorMessage != null
+                        ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24.0),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(
+                                  Icons.error_outline_rounded,
+                                  color: Colors.redAccent,
+                                  size: 48,
+                                ),
+                                const SizedBox(height: 16),
+                                Text(
+                                  _errorMessage!,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    color: textSub,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                                const SizedBox(height: 16),
+                                ElevatedButton.icon(
+                                  onPressed: () {
+                                    print(
+                                      'DashboardScreen: Retry button pressed',
+                                    );
+                                    _loadDashboardData();
+                                  },
+                                  icon: const Icon(Icons.refresh),
+                                  label: const Text("Retry"),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: primary,
+                                    foregroundColor: Colors.white,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                        : SingleChildScrollView(
+                          physics: const BouncingScrollPhysics(),
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const SizedBox(height: 20),
+
+                              // Greeting Header
+                              const Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    "Welcome back,",
+                                    style: TextStyle(
+                                      color: textSub,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                  Text(
+                                    "BTC Enterprise",
+                                    style: TextStyle(
+                                      color: textMain,
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: -0.5,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 16),
+
+                              // Interactive Dynamic Wallet Card
+                              _buildWalletCard(),
+                              const SizedBox(height: 24),
+
+                              // Section Header for Metrics
+                              const Row(
+                                children: [
+                                  Text(
+                                    "Performance Overview",
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w900,
+                                      color: textMain,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 12),
+
+                              // Adaptive Metrics Grid
+                              _buildMetricsGrid(isTablet),
+                              const SizedBox(height: 24),
+
+                              // Operations / Transactions Feed Section
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  const Text(
+                                    "Recent Books Operations",
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w900,
+                                      color: textMain,
+                                    ),
+                                  ),
+                                  if (_recentTransactions.isNotEmpty)
+                                    Text(
+                                      "${_recentTransactions.length} items",
+                                      style: const TextStyle(
+                                        color: textSub,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 12),
+                              _buildOperationsSection(),
+
+                              // Space for floating bottom nav
+                              const SizedBox(height: 120),
+                            ],
+                          ),
+                        ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildWalletCard() {
+    print('DashboardScreen: Building wallet card');
+    return BlocBuilder<SegregatedWalletBloc, SegregatedWalletState>(
+      builder: (context, state) {
+        double aggregateBalance = 0.0;
+        int activeGoalWallets = 0;
+
+        if (state is WalletsLoaded) {
+          aggregateBalance = state.wallets.fold(
+            0.0,
+            (sum, w) => sum + w.currentAmount,
+          );
+          activeGoalWallets = state.wallets.length;
+          print(
+            'DashboardScreen: Wallet state loaded - Balance: ₹$aggregateBalance, Active Wallets: $activeGoalWallets',
+          );
+        } else {
+          print('DashboardScreen: Wallet state: ${state.runtimeType}');
+        }
+
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [primary, Color(0xFF0F4C2A)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: [
+              BoxShadow(
+                color: primary.withValues(alpha: 0.25),
+                blurRadius: 20,
+                offset: const Offset(0, 10),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Expanded(
+                    child: Text(
+                      "Enterprise Dynamic Balance",
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.wallet_rounded,
+                          color: accent,
+                          size: 12,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          "$activeGoalWallets Targets Active",
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                "₹${aggregateBalance.toStringAsFixed(2)}",
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 28,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: -0.5,
+                ),
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: _walletCardButton(
+                      Icons.refresh_rounded,
+                      "Sync Wallets",
+                      Colors.white,
+                      primary,
+                      () {
+                        print('DashboardScreen: Sync Wallets button pressed');
+                        context.read<SegregatedWalletBloc>().add(LoadWallets());
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _walletCardButton(
+    IconData icon,
+    String label,
+    Color bg,
+    Color text,
+    VoidCallback onTap,
+  ) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, color: text, size: 16),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                color: text,
+                fontWeight: FontWeight.w900,
+                fontSize: 14,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMetricsGrid(bool isTablet) {
+    print('DashboardScreen: Building metrics grid - isTablet: $isTablet');
+    print(
+      'DashboardScreen: Metrics values - Sales: ₹$_totalSales, Purchases: ₹$_totalPurchases, Expenses: ₹$_totalExpenses, Profit: ₹$_netProfit',
+    );
+    return GridView.count(
+      padding: EdgeInsets.zero,
+      crossAxisCount: isTablet ? 4 : 2,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      mainAxisSpacing: 12,
+      crossAxisSpacing: 12,
+      childAspectRatio: 1.35,
+      children: [
+        _metricCard(
+          "Sales Invoices",
+          "₹${_totalSales.toStringAsFixed(0)}",
+          Icons.trending_up_rounded,
+          greenTheme,
+        ),
+        _metricCard(
+          "Purchases",
+          "₹${_totalPurchases.toStringAsFixed(0)}",
+          Icons.shopping_bag_outlined,
+          amberTheme,
+        ),
+        _metricCard(
+          "Expenses",
+          "₹${_totalExpenses.toStringAsFixed(0)}",
+          Icons.receipt_long_rounded,
+          redTheme,
+        ),
+        _metricCard(
+          "Net Profit",
+          "₹${_netProfit.toStringAsFixed(0)}",
+          Icons.insights_rounded,
+          tealTheme,
+        ),
+      ],
+    );
+  }
+
+  Widget _metricCard(String label, String val, IconData icon, Color color) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFF1F5F9)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.015),
+            blurRadius: 8,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.1),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, color: color, size: 18),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                val,
+                style: const TextStyle(
+                  color: textMain,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                style: const TextStyle(
+                  color: textSub,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildOperationsSection() {
+    print(
+      'DashboardScreen: Building operations section with ${_recentTransactions.length} transactions',
+    );
+    if (_recentTransactions.isEmpty) {
+      print('DashboardScreen: No transactions to display');
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(32),
+        decoration: BoxDecoration(
+          color: surface,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: const Color(0xFFF1F5F9)),
+        ),
+        child: const Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.description_outlined, color: textSub, size: 40),
+            SizedBox(height: 12),
+            Text(
+              "No Transaction Records",
+              style: TextStyle(
+                color: textMain,
+                fontWeight: FontWeight.bold,
+                fontSize: 15,
+              ),
+            ),
+            SizedBox(height: 4),
+            Text(
+              "Create sales invoices or log expenses to populate books.",
+              textAlign: TextAlign.center,
+              style: TextStyle(color: textSub, fontSize: 12),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFF1F5F9)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.01),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: ListView.separated(
+        padding: EdgeInsets.zero,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: _recentTransactions.length,
+        separatorBuilder:
+            (context, index) =>
+                const Divider(height: 1, indent: 64, color: Color(0xFFF8FAFC)),
+        itemBuilder: (context, index) {
+          final tx = _recentTransactions[index];
+          return Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: tx.themeColor.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(tx.icon, color: tx.themeColor, size: 20),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        tx.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: textMain,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        tx.subtitle,
+                        style: const TextStyle(
+                          color: textSub,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Text(
+                  "${tx.isCredit ? '+' : '-'}₹${tx.amount.toStringAsFixed(0)}",
+                  style: TextStyle(
+                    color: tx.isCredit ? greenTheme : textMain,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 14,
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class DashboardTransaction {
+  final String title;
+  final String subtitle;
+  final double amount;
+  final DateTime date;
+  final Color themeColor;
+  final IconData icon;
+  final bool isCredit;
+
+  DashboardTransaction({
+    required this.title,
+    required this.subtitle,
+    required this.amount,
+    required this.date,
+    required this.themeColor,
+    required this.icon,
+    required this.isCredit,
+  });
+}
