@@ -1,15 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:local_auth/local_auth.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:btc_business/core/services/api_service.dart';
 import 'package:btc_business/features/public/repositories/auth_repository.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
+  static void clearCache() {
+    _ProfileScreenState._cachedProfile = null;
+    _ProfileScreenState._profileCacheTime = null;
+  }
+
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
 
-class _ProfileScreenState extends State<ProfileScreen> {
+class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveClientMixin {
   bool _isLoading = true;
 
   // Real Profile fields mapped from backend
@@ -20,24 +28,131 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String _createdAt = '';
 
   // Local preferences
-  bool twoFactorEnabled = true;
+  bool twoFactorEnabled = false; // Mark coming soon/disabled gracefully
   bool biometricEnabled = false;
   bool notifSms = true;
   bool notifEmail = true;
   bool notifPush = true;
   bool isDarkTheme = false;
 
+  final LocalAuthentication _localAuth = LocalAuthentication();
+  final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
+
   final Color primaryColor = const Color(0xFF1B6B3A); // Brand Forest Green
   final Color darkEmerald = const Color(0xFF064E3B);
   final Color lightBg = const Color(0xFFF8FAFC); // Executive Slate Light
 
+  static Map<String, dynamic>? _cachedProfile;
+  static DateTime? _profileCacheTime;
+  static const Duration _cacheDuration = Duration(minutes: 5);
+
+  @override
+  bool get wantKeepAlive => true;
+
   @override
   void initState() {
     super.initState();
+    _loadLocalPreferences();
     _fetchProfile();
   }
 
-  Future<void> _fetchProfile() async {
+  Future<void> _loadLocalPreferences() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final bioPref = await _secureStorage.read(key: 'biometric_enabled');
+      setState(() {
+        biometricEnabled = bioPref == 'true';
+        notifSms = prefs.getBool('notif_sms') ?? true;
+        notifEmail = prefs.getBool('notif_email') ?? true;
+        notifPush = prefs.getBool('notif_push') ?? true;
+      });
+    } catch (e) {
+      // Graceful error fallback
+    }
+  }
+
+  Future<void> _toggleBiometrics(bool enabled) async {
+    if (enabled) {
+      try {
+        final bool canAuthenticateWithBiometrics = await _localAuth.canCheckBiometrics;
+        final bool canAuthenticate = canAuthenticateWithBiometrics || await _localAuth.isDeviceSupported();
+        
+        if (!canAuthenticate) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Biometric hardware is not available on this device.'),
+                backgroundColor: Colors.redAccent,
+              ),
+            );
+          }
+          return;
+        }
+
+        final bool didAuthenticate = await _localAuth.authenticate(
+          localizedReason: 'Please authenticate to enable biometrics',
+          biometricOnly: true,
+        );
+
+        if (didAuthenticate) {
+          await _secureStorage.write(key: 'biometric_enabled', value: 'true');
+          if (mounted) {
+            setState(() {
+              biometricEnabled = true;
+            });
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Biometric hardware login enabled successfully!'),
+                backgroundColor: Color(0xFF1B6B3A),
+              ),
+            );
+          }
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Biometric verification failed: $e'),
+              backgroundColor: Colors.redAccent,
+            ),
+          );
+        }
+      }
+    } else {
+      await _secureStorage.write(key: 'biometric_enabled', value: 'false');
+      if (mounted) {
+        setState(() {
+          biometricEnabled = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Biometric login disabled.'),
+            backgroundColor: Color(0xFF1B6B3A),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _updateLocalPreference(String key, bool value) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(key, value);
+    } catch (e) {
+      // Log or handle error
+    }
+  }
+
+  Future<void> _fetchProfile({bool force = false}) async {
+    final isCacheValid = _cachedProfile != null &&
+        _profileCacheTime != null &&
+        DateTime.now().difference(_profileCacheTime!) < _cacheDuration;
+
+    if (!force && isCacheValid) {
+      _applyCachedProfile(_cachedProfile!);
+      return;
+    }
+
     try {
       setState(() {
         _isLoading = true;
@@ -45,16 +160,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final response = await ApiService().get('/profile');
       if (response != null && response['success'] == true && response['data'] != null) {
         final data = response['data'] as Map<String, dynamic>;
-        setState(() {
-          _userId = data['id']?.toString() ?? '';
-          _userName = data['name'] ?? data['username'] ?? '';
-          _email = data['email'] ?? '';
-          _role = (data['role'] ?? 'business').toString().toUpperCase();
-          _createdAt = data['created_at'] != null
-              ? DateTime.parse(data['created_at']).toLocal().toString().substring(0, 10)
-              : '';
-          _isLoading = false;
-        });
+        _cachedProfile = data;
+        _profileCacheTime = DateTime.now();
+        _applyCachedProfile(data);
       } else {
         throw Exception('Invalid server response structure');
       }
@@ -72,30 +180,47 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  void _applyCachedProfile(Map<String, dynamic> data) {
+    setState(() {
+      _userId = data['id']?.toString() ?? '';
+      _userName = data['name'] ?? data['username'] ?? '';
+      _email = data['email'] ?? '';
+      _role = (data['role'] ?? 'business').toString().toUpperCase();
+      _createdAt = data['created_at'] != null
+          ? DateTime.parse(data['created_at']).toLocal().toString().substring(0, 10)
+          : '';
+      _isLoading = false;
+    });
+  }
+
   Future<void> _updateProfileField(String key, String value) async {
     try {
       setState(() => _isLoading = true);
       final body = {key: value};
       final response = await ApiService().patch('/profile', body: body);
       if (response != null && response['success'] == true) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Profile updated successfully!'),
-            backgroundColor: Color(0xFF1B6B3A),
-          ),
-        );
-        _fetchProfile();
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Profile updated successfully!'),
+              backgroundColor: Color(0xFF1B6B3A),
+            ),
+          );
+        }
+        _fetchProfile(force: true);
       } else {
         throw Exception(response['message'] ?? 'Failed to update profile');
       }
     } catch (e) {
-      setState(() => _isLoading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Error updating profile: $e'),
-          backgroundColor: Colors.redAccent,
-        ),
-      );
+      if (mounted) {
+        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error updating profile: $e'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
     }
   }
 
@@ -108,24 +233,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
       };
       final response = await ApiService().patch('/profile/change-password', body: body);
       if (response != null && response['success'] == true) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Password updated successfully!'),
-            backgroundColor: Color(0xFF1B6B3A),
-          ),
-        );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Password updated successfully!'),
+              backgroundColor: Color(0xFF1B6B3A),
+            ),
+          );
+        }
       } else {
         throw Exception(response['message'] ?? 'Failed to update password');
       }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Error changing password: $e'),
-          backgroundColor: Colors.redAccent,
-        ),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error changing password: $e'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 
@@ -140,6 +271,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     return Scaffold(
       backgroundColor: lightBg,
       body: _isLoading
@@ -260,18 +392,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           const SizedBox(height: 24),
                           _buildSectionTitle("SECURITY PROTOCOLS"),
                           _buildSwitchCard(
-                            "Two-Factor Authentication",
-                            "Enforce double-layer dynamic authentication",
+                            "Two-Factor Authentication (Coming Soon)",
+                            "Double-layer MFA is currently unsupported by platform",
                             twoFactorEnabled,
                             Icons.security_rounded,
-                            (v) => setState(() => twoFactorEnabled = v),
+                            null, // Read-only / disabled visually since backend doesn't support it
                           ),
                           _buildSwitchCard(
                             "Biometric Hardware Login",
                             "Unlock with FaceID / TouchID",
                             biometricEnabled,
                             Icons.fingerprint_rounded,
-                            (v) => setState(() => biometricEnabled = v),
+                            (v) => _toggleBiometrics(v),
                           ),
                           _buildPreferenceCard(
                             "Update Corporate Password",
@@ -287,21 +419,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             "Receive accounting confirmations via SMS",
                             notifSms,
                             Icons.sms_rounded,
-                            (v) => setState(() => notifSms = v),
+                            (v) {
+                              setState(() => notifSms = v);
+                              _updateLocalPreference('notif_sms', v);
+                            },
                           ),
                           _buildSwitchCard(
                             "Email Reports Sync",
                             "Receive monthly reconciliations dynamically",
                             notifEmail,
                             Icons.email_rounded,
-                            (v) => setState(() => notifEmail = v),
+                            (v) {
+                              setState(() => notifEmail = v);
+                              _updateLocalPreference('notif_email', v);
+                            },
                           ),
                           _buildSwitchCard(
                             "Direct Push Notifications",
                             "Instant alerts for invoice settlements",
                             notifPush,
                             Icons.notifications_active_rounded,
-                            (v) => setState(() => notifPush = v),
+                            (v) {
+                              setState(() => notifPush = v);
+                              _updateLocalPreference('notif_push', v);
+                            },
                           ),
 
                           const SizedBox(height: 32),
@@ -453,7 +594,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     String description,
     bool value,
     IconData icon,
-    ValueChanged<bool> onChanged,
+    ValueChanged<bool>? onChanged,
   ) {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),

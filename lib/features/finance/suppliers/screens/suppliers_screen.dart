@@ -178,11 +178,11 @@ class _SuppliersScreenContentState extends State<SuppliersScreenContent> {
                                 children: [
                                   _buildFormField("PRIMARY MOBILE NUMBER *", mobileController, "+91 99881 23456"),
                                   const SizedBox(height: 14),
-                                  _buildFormField("ALTERNATE PHONE NUMBER", altPhoneController, "Optional"),
+                                  _buildFormField("ALTERNATE PHONE NUMBER", altPhoneController, "Optional", isRequired: false),
                                   const SizedBox(height: 14),
                                   _buildFormField("OFFICIAL EMAIL ADDRESS *", emailController, "procurement@brand.com"),
                                   const SizedBox(height: 14),
-                                  _buildFormField("BUSINESS WEBSITE LINK", websiteController, "www.brand.com"),
+                                  _buildFormField("BUSINESS WEBSITE LINK", websiteController, "www.brand.com", isRequired: false),
                                 ],
                               ),
 
@@ -207,11 +207,11 @@ class _SuppliersScreenContentState extends State<SuppliersScreenContent> {
                                   Row(
                                     children: [
                                       Expanded(
-                                        child: _buildFormField("GSTIN NUMBER ID", gstinController, "Optional"),
+                                        child: _buildFormField("GSTIN NUMBER ID", gstinController, "Optional", isRequired: false),
                                       ),
                                       const SizedBox(width: 12),
                                       Expanded(
-                                        child: _buildFormField("PAN NUMBER ID", panController, "Optional"),
+                                        child: _buildFormField("PAN NUMBER ID", panController, "Optional", isRequired: false),
                                       ),
                                     ],
                                   ),
@@ -381,7 +381,7 @@ class _SuppliersScreenContentState extends State<SuppliersScreenContent> {
     );
   }
 
-  Widget _buildFormField(String label, TextEditingController ctrl, String hint) {
+  Widget _buildFormField(String label, TextEditingController ctrl, String hint, {bool isRequired = true}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -412,7 +412,7 @@ class _SuppliersScreenContentState extends State<SuppliersScreenContent> {
               isDense: true,
               contentPadding: const EdgeInsets.symmetric(vertical: 12),
             ),
-            validator: (val) => val == null || val.trim().isEmpty ? 'Required' : null,
+            validator: (val) => isRequired && (val == null || val.trim().isEmpty) ? 'Required' : null,
           ),
         ),
       ],

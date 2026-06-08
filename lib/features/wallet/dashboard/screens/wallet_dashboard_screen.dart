@@ -30,14 +30,12 @@ class _WalletDashboardScreenState extends State<WalletDashboardScreen> {
   static const Color primary = Color(0xFF1B6B3A);
   static const Color accent = Color(0xFF10B981);
   static const Color bg = Color(0xFFF8FAFC); // Slate-50 background
-  static const Color surface = Colors.white;
   static const Color textMain = Color(0xFF0F172A);
   static const Color textSub = Color(0xFF64748B);
 
   // Custom high-fidelity material theme colors
   static const Color greenTheme = Color(0xFF10B981);
   static const Color redTheme = Color(0xFFF43F5E);
-  static const Color tealTheme = Color(0xFF14B8A6);
 
   final ApiService _apiService = ApiService();
 

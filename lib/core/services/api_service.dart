@@ -133,6 +133,7 @@ class ApiService {
 
     if (status == 401) {
       if (isRetry) {
+        _log('Retry failed with 401. User is not authenticated.');
         await AuthRepository().logout();
         throw const HttpException('Session expired. Please log in again.');
       }
@@ -204,7 +205,7 @@ class ApiService {
       return await _processResponse(response, method: method, url: url, body: body, isRetry: true);
     } catch (e) {
       _log('Token refresh retry failed: $e. Performing auto logout.');
-      await AuthRepository().logout();
+      // Keep logout propagation clean. AuthRepository.refreshToken() handles logout internally if rejected by backend.
       throw const HttpException('Session expired. Please log in again.');
     }
   }

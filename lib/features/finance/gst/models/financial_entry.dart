@@ -20,14 +20,14 @@ class FinancialEntry {
   factory FinancialEntry.fromJson(Map<String, dynamic> json) {
     return FinancialEntry(
       id: json['id']?.toString() ?? '',
-      narrative: json['narrative']?.toString() ?? json['description']?.toString() ?? 'General Transaction',
+      narrative: json['notes']?.toString() ?? json['narrative']?.toString() ?? json['description']?.toString() ?? 'General Transaction',
       amount: double.tryParse(json['amount']?.toString() ?? '0') ?? 0.0,
-      type: json['type']?.toString() ?? 'expense',
+      type: json['entry_type']?.toString() ?? json['type']?.toString() ?? 'expense',
       date: json['date'] != null 
           ? (DateTime.tryParse(json['date'].toString()) ?? DateTime.now())
           : DateTime.now(),
       category: json['category']?.toString() ?? 'General Ledger',
-      accountMode: json['accountMode']?.toString() ?? (json['account_id'] != null ? 'Bank Account (${json['account_id']})' : 'Cash in Hand'),
+      accountMode: json['mode']?.toString() ?? json['accountMode']?.toString() ?? (json['account_id'] != null ? 'Bank Account (${json['account_id']})' : 'Cash in Hand'),
     );
   }
 

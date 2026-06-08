@@ -511,7 +511,30 @@ class _POSBillingScreenState extends State<POSBillingScreen> {
                                           ),
                                           Padding(
                                             padding: const EdgeInsets.symmetric(horizontal: 12),
-                                            child: Text("${item.quantity}", style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
+                                            child: SizedBox(
+                                              width: 50,
+                                              child: TextFormField(
+                                                key: ValueKey(item.product.sku + '_qty_mob'),
+                                                initialValue: '${item.quantity}',
+                                                keyboardType: TextInputType.number,
+                                                textAlign: TextAlign.center,
+                                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900),
+                                                decoration: const InputDecoration(
+                                                  isDense: true,
+                                                  contentPadding: EdgeInsets.symmetric(vertical: 4),
+                                                  border: OutlineInputBorder(),
+                                                ),
+                                                onChanged: (val) {
+                                                  final parsed = int.tryParse(val) ?? 0;
+                                                  if (parsed > 0 && parsed <= item.product.stock) {
+                                                    setState(() {
+                                                      item.quantity = parsed;
+                                                    });
+                                                    setModalState(() {});
+                                                  }
+                                                },
+                                              ),
+                                            ),
                                           ),
                                           InkWell(
                                             onTap: () {
@@ -1014,7 +1037,29 @@ class _POSBillingScreenState extends State<POSBillingScreen> {
                                           ),
                                           Padding(
                                             padding: const EdgeInsets.symmetric(horizontal: 10),
-                                            child: Text("${item.quantity}", style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+                                            child: SizedBox(
+                                              width: 50,
+                                              child: TextFormField(
+                                                key: ValueKey(item.product.sku + '_qty'),
+                                                initialValue: '${item.quantity}',
+                                                keyboardType: TextInputType.number,
+                                                textAlign: TextAlign.center,
+                                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900),
+                                                decoration: const InputDecoration(
+                                                  isDense: true,
+                                                  contentPadding: EdgeInsets.symmetric(vertical: 4),
+                                                  border: OutlineInputBorder(),
+                                                ),
+                                                onChanged: (val) {
+                                                  final parsed = int.tryParse(val) ?? 0;
+                                                  if (parsed > 0 && parsed <= item.product.stock) {
+                                                    setState(() {
+                                                      item.quantity = parsed;
+                                                    });
+                                                  }
+                                                },
+                                              ),
+                                            ),
                                           ),
                                           InkWell(
                                             onTap: () {

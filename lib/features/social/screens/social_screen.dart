@@ -107,13 +107,19 @@ class PitchModel {
 }
 
 class SocialScreen extends StatefulWidget {
-  const SocialScreen({super.key});
+  final int initialTab;
+  const SocialScreen({super.key, this.initialTab = 0});
+
+  static void clearCache() {
+    _SocialScreenState._cachedMeetups = null;
+    _SocialScreenState._socialCacheTime = null;
+  }
 
   @override
   State<SocialScreen> createState() => _SocialScreenState();
 }
 
-class _SocialScreenState extends State<SocialScreen> with SingleTickerProviderStateMixin {
+class _SocialScreenState extends State<SocialScreen> with SingleTickerProviderStateMixin, AutomaticKeepAliveClientMixin {
   // --- Luxurious & Premium Theme Colors ---
   static const Color luxuryGreen = Color(0xFF059669); // Emerald Green
   static const Color primaryMint = Color(0xFF10B981); // Mint Success
@@ -130,6 +136,13 @@ class _SocialScreenState extends State<SocialScreen> with SingleTickerProviderSt
 
   late TabController _tabController;
   int _activeBetaTab = 0; // 0: Pitch Decks, 1: Investors Pool
+
+  @override
+  bool get wantKeepAlive => true;
+
+  static List<MeetupModel>? _cachedMeetups;
+  static DateTime? _socialCacheTime;
+  static const Duration _cacheDuration = Duration(minutes: 5);
 
   // --- Dynamic Live Meetups ---
   List<MeetupModel> _meetups = [];
@@ -183,7 +196,7 @@ class _SocialScreenState extends State<SocialScreen> with SingleTickerProviderSt
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 3, vsync: this, initialIndex: widget.initialTab);
     _loadMeetups();
   }
 
@@ -193,15 +206,31 @@ class _SocialScreenState extends State<SocialScreen> with SingleTickerProviderSt
     super.dispose();
   }
 
-  Future<void> _loadMeetups() async {
+  Future<void> _loadMeetups({bool force = false}) async {
+    final isCacheValid = _cachedMeetups != null &&
+        _socialCacheTime != null &&
+        DateTime.now().difference(_socialCacheTime!) < _cacheDuration;
+
+    if (!force && isCacheValid) {
+      setState(() {
+        _meetups = _cachedMeetups!;
+        _isLoadingMeetups = false;
+      });
+      return;
+    }
+
     setState(() {
       _isLoadingMeetups = true;
     });
 
     try {
       final list = await _apiService.fetchMeetups();
+      final items = list.map((e) => MeetupModel.fromJson(e)).toList();
+      _cachedMeetups = items;
+      _socialCacheTime = DateTime.now();
+
       setState(() {
-        _meetups = list.map((e) => MeetupModel.fromJson(e)).toList();
+        _meetups = items;
         _isLoadingMeetups = false;
       });
     } catch (e) {
@@ -1042,6 +1071,7 @@ class _SocialScreenState extends State<SocialScreen> with SingleTickerProviderSt
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     return Scaffold(
       backgroundColor: bg,
       appBar: AppBar(
@@ -1315,7 +1345,7 @@ class _SocialScreenState extends State<SocialScreen> with SingleTickerProviderSt
                       ),
                     )
                   : RefreshIndicator(
-                      onRefresh: _loadMeetups,
+                      onRefresh: () => _loadMeetups(force: true),
                       color: luxuryGreen,
                       child: ListView.builder(
                         physics: const AlwaysScrollableScrollPhysics(),

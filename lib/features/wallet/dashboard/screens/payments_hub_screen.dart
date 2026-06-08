@@ -10,11 +10,16 @@ import 'package:btc_business/features/wallet/dashboard/screens/wallet_dashboard_
 class PaymentsHubScreen extends StatefulWidget {
   const PaymentsHubScreen({super.key});
 
+  static void clearCache() {
+    _PaymentsHubScreenState._cachedPayments = null;
+    _PaymentsHubScreenState._paymentsCacheTime = null;
+  }
+
   @override
   State<PaymentsHubScreen> createState() => _PaymentsHubScreenState();
 }
 
-class _PaymentsHubScreenState extends State<PaymentsHubScreen> {
+class _PaymentsHubScreenState extends State<PaymentsHubScreen> with AutomaticKeepAliveClientMixin {
   // --- Design Tokens (Sync with modern premium guidelines) ---
   static const Color primary = Color(0xFF1B6B3A);
   static const Color accent = Color(0xFF10B981);
@@ -37,13 +42,29 @@ class _PaymentsHubScreenState extends State<PaymentsHubScreen> {
   List<Map<String, dynamic>> _peopleList = [];
   List<Map<String, dynamic>> _recentTransactions = [];
 
+  static Map<String, dynamic>? _cachedPayments;
+  static DateTime? _paymentsCacheTime;
+  static const Duration _cacheDuration = Duration(minutes: 3);
+
+  @override
+  bool get wantKeepAlive => true;
+
   @override
   void initState() {
     super.initState();
     _loadPaymentsData();
   }
 
-  Future<void> _loadPaymentsData() async {
+  Future<void> _loadPaymentsData({bool force = false}) async {
+    final isCacheValid = _cachedPayments != null &&
+        _paymentsCacheTime != null &&
+        DateTime.now().difference(_paymentsCacheTime!) < _cacheDuration;
+
+    if (!force && isCacheValid) {
+      _applyCachedPayments(_cachedPayments!);
+      return;
+    }
+
     setState(() {
       _errorMessage = null;
     });
@@ -52,6 +73,7 @@ class _PaymentsHubScreenState extends State<PaymentsHubScreen> {
       // 1. Fetch payments reports
       final reports = await _apiService.get('/payments/reports');
       double balanceSum = 0.0;
+      List<Map<String, dynamic>> transactions = [];
       if (reports != null && reports['success'] == true) {
         final Map<String, dynamic> data = Map<String, dynamic>.from(reports['data'] ?? {});
         final List<dynamic> accounts = data['accounts'] ?? [];
@@ -70,18 +92,23 @@ class _PaymentsHubScreenState extends State<PaymentsHubScreen> {
           return idB.compareTo(idA);
         });
 
-        _recentTransactions = List<Map<String, dynamic>>.from(merged);
+        transactions = List<Map<String, dynamic>>.from(merged);
       }
 
       // 2. Fetch people directory
       final List<Map<String, dynamic>> directory = await _peopleRepo.getPeople();
 
+      final cacheMap = {
+        'totalBalance': balanceSum,
+        'peopleList': directory,
+        'recentTransactions': transactions,
+      };
+
+      _cachedPayments = cacheMap;
+      _paymentsCacheTime = DateTime.now();
+
       if (!mounted) return;
-      setState(() {
-        _totalBalance = balanceSum;
-        _peopleList = directory;
-        _isLoading = false;
-      });
+      _applyCachedPayments(cacheMap);
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -91,8 +118,18 @@ class _PaymentsHubScreenState extends State<PaymentsHubScreen> {
     }
   }
 
+  void _applyCachedPayments(Map<String, dynamic> cache) {
+    setState(() {
+      _totalBalance = cache['totalBalance'] as double;
+      _peopleList = List<Map<String, dynamic>>.from(cache['peopleList']);
+      _recentTransactions = List<Map<String, dynamic>>.from(cache['recentTransactions']);
+      _isLoading = false;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final Size size = MediaQuery.of(context).size;
     final bool isWide = size.width > 600;
 
@@ -106,7 +143,7 @@ class _PaymentsHubScreenState extends State<PaymentsHubScreen> {
             Expanded(
               child: RefreshIndicator(
                 color: primary,
-                onRefresh: _loadPaymentsData,
+                onRefresh: () => _loadPaymentsData(force: true),
                 child: _isLoading
                     ? const Center(
                         child: CircularProgressIndicator(
@@ -243,7 +280,7 @@ class _PaymentsHubScreenState extends State<PaymentsHubScreen> {
             ),
           ),
           IconButton(
-            onPressed: _loadPaymentsData,
+            onPressed: () => _loadPaymentsData(force: true),
             icon: const Icon(Icons.sync_rounded, color: primary),
           ),
         ],

@@ -4,6 +4,7 @@ import 'package:btc_business/shared/common_blocs/navigation/navigation_bloc.dart
 import 'package:btc_business/shared/common_blocs/navigation/navigation_event.dart';
 import 'package:btc_business/core/services/api_service.dart';
 import 'package:btc_business/features/public/repositories/auth_repository.dart';
+import 'package:btc_business/core/navigation/screen_manager.dart';
 
 import 'package:btc_business/features/finance/gst/screens/accounting_gst_screen.dart';
 import 'package:btc_business/features/finance/expenses/screens/expenses_screen.dart';
@@ -22,11 +23,12 @@ import 'package:btc_business/features/people/staff/screens/staff_screen.dart';
 import 'package:btc_business/features/people/attendance/screens/attendance_screen.dart';
 import 'package:btc_business/features/people/payroll/screens/payroll_screen.dart';
 import 'package:btc_business/features/finance/reports/screens/reports_screen.dart';
+import 'package:btc_business/features/dashboard/screens/additional_drawer_screens.dart';
+import 'package:btc_business/features/social/screens/social_screen.dart';
 
 class AppDrawer extends StatelessWidget {
   const AppDrawer({super.key});
 
-  // --- Design Tokens (Consistent with HomeScreen) ---
   static const Color primaryGreen = Color(0xFF1B6B3A);
   static const Color darkEmerald = Color(0xFF064E3B);
   static const Color neutralBg = Color(0xFFF8FAFC);
@@ -77,13 +79,15 @@ class _DrawerHeaderState extends State<_DrawerHeader> {
       final response = await ApiService().get('/profile');
       if (response != null && response['success'] == true && response['data'] != null) {
         final data = response['data'] as Map<String, dynamic>;
-        setState(() {
-          _name = data['name'] ?? data['username'] ?? 'CLIKS User';
-          _email = data['email'] ?? '';
-          _role = (data['role'] ?? 'business').toString().toUpperCase();
-          _avatarUrl = data['avatar_url'] ?? '';
-          _isLoading = false;
-        });
+        if (mounted) {
+          setState(() {
+            _name = data['name'] ?? data['username'] ?? 'CLIKS User';
+            _email = data['email'] ?? '';
+            _role = (data['role'] ?? 'business').toString().toUpperCase();
+            _avatarUrl = data['avatar_url'] ?? '';
+            _isLoading = false;
+          });
+        }
       } else {
         _loadFallback();
       }
@@ -94,14 +98,16 @@ class _DrawerHeaderState extends State<_DrawerHeader> {
 
   void _loadFallback() {
     final user = AuthRepository().currentUser;
-    setState(() {
-      _name = user?.username ?? 'CLIKS User';
-      _email = (user?.mailboxes != null && user!.mailboxes.isNotEmpty)
-          ? (user.mailboxes.first.email ?? '')
-          : '';
-      _role = (user?.accountType ?? 'business').toString().toUpperCase();
-      _isLoading = false;
-    });
+    if (mounted) {
+      setState(() {
+        _name = user?.username ?? 'CLIKS User';
+        _email = (user?.mailboxes != null && user!.mailboxes.isNotEmpty)
+            ? (user.mailboxes.first.email ?? '')
+            : '';
+        _role = (user?.accountType ?? 'business').toString().toUpperCase();
+        _isLoading = false;
+      });
+    }
   }
 
   String _getInitials(String name) {
@@ -254,7 +260,10 @@ class _DrawerBody extends StatelessWidget {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (context) => const AccountingGstScreen(initialTab: 'P&L'),
+                    builder: (context) => ScreenManager.getScreen(
+                      'accounting_pl',
+                      () => const AccountingGstScreen(initialTab: 'P&L'),
+                    ),
                   ),
                 );
               },
@@ -266,7 +275,10 @@ class _DrawerBody extends StatelessWidget {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (context) => const ExpensesScreen(initialTab: 'Registry'),
+                    builder: (context) => ScreenManager.getScreen(
+                      'expenses_registry',
+                      () => const ExpensesScreen(initialTab: 'Registry'),
+                    ),
                   ),
                 );
               },
@@ -278,7 +290,10 @@ class _DrawerBody extends StatelessWidget {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (context) => const GstTaxScreen(initialTab: 'GSTR-1'),
+                    builder: (context) => ScreenManager.getScreen(
+                      'gst_tax',
+                      () => const GstTaxScreen(initialTab: 'GSTR-1'),
+                    ),
                   ),
                 );
               },
@@ -296,7 +311,10 @@ class _DrawerBody extends StatelessWidget {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (context) => const SalesInvoiceScreen(),
+                    builder: (context) => ScreenManager.getScreen(
+                      'sales_invoice',
+                      () => const SalesInvoiceScreen(),
+                    ),
                   ),
                 );
               },
@@ -308,7 +326,10 @@ class _DrawerBody extends StatelessWidget {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (context) => const SalesOrdersScreen(),
+                    builder: (context) => ScreenManager.getScreen(
+                      'sales_orders',
+                      () => const SalesOrdersScreen(),
+                    ),
                   ),
                 );
               },
@@ -320,7 +341,10 @@ class _DrawerBody extends StatelessWidget {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (context) => const CustomersScreen(),
+                    builder: (context) => ScreenManager.getScreen(
+                      'customers',
+                      () => const CustomersScreen(),
+                    ),
                   ),
                 );
               },
@@ -332,7 +356,10 @@ class _DrawerBody extends StatelessWidget {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (context) => const ReturnsScreen(),
+                    builder: (context) => ScreenManager.getScreen(
+                      'returns',
+                      () => const ReturnsScreen(),
+                    ),
                   ),
                 );
               },
@@ -350,7 +377,10 @@ class _DrawerBody extends StatelessWidget {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (context) => const PurchasesHubScreen(),
+                    builder: (context) => ScreenManager.getScreen(
+                      'purchases_hub',
+                      () => const PurchasesHubScreen(),
+                    ),
                   ),
                 );
               },
@@ -362,7 +392,10 @@ class _DrawerBody extends StatelessWidget {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (context) => const SuppliersScreen(),
+                    builder: (context) => ScreenManager.getScreen(
+                      'suppliers',
+                      () => const SuppliersScreen(),
+                    ),
                   ),
                 );
               },
@@ -380,7 +413,10 @@ class _DrawerBody extends StatelessWidget {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (context) => const ProductsScreen(),
+                    builder: (context) => ScreenManager.getScreen(
+                      'products',
+                      () => const ProductsScreen(),
+                    ),
                   ),
                 );
               },
@@ -392,7 +428,10 @@ class _DrawerBody extends StatelessWidget {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (context) => const StocksScreen(),
+                    builder: (context) => ScreenManager.getScreen(
+                      'stocks',
+                      () => const StocksScreen(),
+                    ),
                   ),
                 );
               },
@@ -404,7 +443,10 @@ class _DrawerBody extends StatelessWidget {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (context) => const WarehouseScreen(),
+                    builder: (context) => ScreenManager.getScreen(
+                      'warehouse',
+                      () => const WarehouseScreen(),
+                    ),
                   ),
                 );
               },
@@ -422,7 +464,10 @@ class _DrawerBody extends StatelessWidget {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (context) => const StaffScreen(),
+                    builder: (context) => ScreenManager.getScreen(
+                      'staff',
+                      () => const StaffScreen(),
+                    ),
                   ),
                 );
               },
@@ -434,7 +479,10 @@ class _DrawerBody extends StatelessWidget {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (context) => const AttendanceScreen(),
+                    builder: (context) => ScreenManager.getScreen(
+                      'attendance',
+                      () => const AttendanceScreen(),
+                    ),
                   ),
                 );
               },
@@ -446,7 +494,10 @@ class _DrawerBody extends StatelessWidget {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (context) => const PayrollScreen(),
+                    builder: (context) => ScreenManager.getScreen(
+                      'payroll',
+                      () => const PayrollScreen(),
+                    ),
                   ),
                 );
               },
@@ -461,7 +512,10 @@ class _DrawerBody extends StatelessWidget {
             Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (context) => const POSBillingScreen(),
+                builder: (context) => ScreenManager.getScreen(
+                  'pos_billing',
+                  () => const POSBillingScreen(),
+                ),
               ),
             );
           },
@@ -474,7 +528,10 @@ class _DrawerBody extends StatelessWidget {
             Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (context) => const ReportsScreen(),
+                builder: (context) => ScreenManager.getScreen(
+                  'reports',
+                  () => const ReportsScreen(),
+                ),
               ),
             );
           },
@@ -482,21 +539,102 @@ class _DrawerBody extends StatelessWidget {
         _NavTile(
           icon: Icons.qr_code_scanner_rounded,
           label: "Barcode Generation",
-          onTap: () {},
+          onTap: () {
+            Navigator.pop(context);
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => ScreenManager.getScreen(
+                  'barcode',
+                  () => const BarcodeScreen(),
+                ),
+              ),
+            );
+          },
         ),
 
         const SizedBox(height: 24),
         const _SectionTitle(title: "SYSTEM & GROWTH"),
         _NavTile(
+          icon: Icons.monetization_on_rounded,
+          label: "Fin-Pro",
+          onTap: () {
+            Navigator.pop(context);
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => ScreenManager.getScreen(
+                  'fin_pro',
+                  () => const FinProScreen(),
+                ),
+              ),
+            );
+          },
+        ),
+        _NavTile(
           icon: Icons.campaign_rounded,
           label: "Marketing Center",
-          onTap: () {},
+          onTap: () {
+            Navigator.pop(context);
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => ScreenManager.getScreen(
+                  'marketing',
+                  () => const MarketingScreen(),
+                ),
+              ),
+            );
+          },
         ),
         _NavTile(
           icon: Icons.stars_rounded,
           label: "BETA Club",
           iconColor: Colors.amber,
-          onTap: () {},
+          onTap: () {
+            Navigator.pop(context);
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => ScreenManager.getScreen(
+                  'social_beta',
+                  () => const SocialScreen(initialTab: 2),
+                ),
+              ),
+            );
+          },
+        ),
+        _NavTile(
+          icon: Icons.settings_rounded,
+          label: "Settings",
+          onTap: () {
+            Navigator.pop(context);
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => ScreenManager.getScreen(
+                  'settings',
+                  () => const SettingsScreen(),
+                ),
+              ),
+            );
+          },
+        ),
+        _NavTile(
+          icon: Icons.help_outline_rounded,
+          label: "Helpdesk",
+          onTap: () {
+            Navigator.pop(context);
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => ScreenManager.getScreen(
+                  'helpdesk',
+                  () => const HelpdeskScreen(),
+                ),
+              ),
+            );
+          },
         ),
       ],
     );

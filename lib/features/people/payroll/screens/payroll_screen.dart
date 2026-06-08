@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import '../../../../core/services/api_service.dart';
 import '../../../../features/dashboard/widgets/app_drawer.dart';
 
@@ -14,6 +15,8 @@ class PayrollItem {
   final double netTakeHome;
   final String bankAccount;
   String status; // 'PAID', 'PENDING', 'PROCESSED'
+  final String? employeeId;
+  final String? month;
 
   PayrollItem({
     required this.reference,
@@ -27,6 +30,8 @@ class PayrollItem {
     required this.netTakeHome,
     required this.bankAccount,
     required this.status,
+    this.employeeId,
+    this.month,
   });
 
   factory PayrollItem.fromJson(Map<String, dynamic> json) {
@@ -44,11 +49,15 @@ class PayrollItem {
       netTakeHome: (json['amount'] as num?)?.toDouble() ?? 0.0,
       bankAccount: json['account_number'] as String? ?? '',
       status: (json['status'] as String? ?? 'PENDING').toUpperCase(),
+      employeeId: json['employee_id']?.toString(),
+      month: json['month'] as String?,
     );
   }
 
   Map<String, dynamic> toJson() {
     return {
+      'employee_id': employeeId,
+      'month': month,
       'employee_name': employeeName,
       'basic_salary': baseSalary,
       'hra_amount': hra,
@@ -231,7 +240,7 @@ class _PayrollScreenState extends State<PayrollScreen> {
                                 padding: const EdgeInsets.symmetric(horizontal: 14),
                                 child: DropdownButtonHideUnderline(
                                   child: DropdownButtonFormField<String>(
-                                    value: selectedEmpId,
+                                    initialValue: selectedEmpId,
                                     hint: const Text("Choose an employee", style: TextStyle(color: textSub, fontSize: 11, fontWeight: FontWeight.w400)),
                                     decoration: const InputDecoration(border: InputBorder.none, isDense: true, contentPadding: EdgeInsets.symmetric(vertical: 10)),
                                     dropdownColor: Colors.white,
@@ -416,7 +425,7 @@ class _PayrollScreenState extends State<PayrollScreen> {
                                 padding: const EdgeInsets.symmetric(horizontal: 14),
                                 child: DropdownButtonHideUnderline(
                                   child: DropdownButtonFormField<String>(
-                                    value: selectedEmpId,
+                                    initialValue: selectedEmpId,
                                     hint: const Text("Choose a staff member", style: TextStyle(color: textSub, fontSize: 11, fontWeight: FontWeight.w400)),
                                     decoration: const InputDecoration(border: InputBorder.none, isDense: true, contentPadding: EdgeInsets.symmetric(vertical: 10)),
                                     dropdownColor: Colors.white,
@@ -506,6 +515,8 @@ class _PayrollScreenState extends State<PayrollScreen> {
                                 netTakeHome: net,
                                 bankAccount: "31029312022",
                                 status: "PAID",
+                                employeeId: selectedEmpId,
+                                month: DateFormat('MMMM yyyy').format(DateTime.now()),
                               );
 
                               ApiService().post('/payroll', body: newPayslip.toJson()).then((_) {

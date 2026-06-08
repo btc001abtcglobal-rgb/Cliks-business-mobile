@@ -48,7 +48,10 @@ class MyApp extends StatelessWidget {
                   return Scaffold(
                     extendBody: true,
                     drawer: const AppDrawer(),
-                    body: pages[state.selectedIndex],
+                    body: IndexedStack(
+                      index: state.selectedIndex,
+                      children: pages,
+                    ),
                     bottomNavigationBar: FloatingBottomNavBar(
                       currentIndex: state.selectedIndex,
                       onTap: (index) {

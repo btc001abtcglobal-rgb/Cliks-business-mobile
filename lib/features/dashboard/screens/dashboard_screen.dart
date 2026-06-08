@@ -7,15 +7,21 @@ import 'package:btc_business/features/finance/purchases/repository/purchases_rep
 import 'package:btc_business/features/wallet/segregated_wallet/bloc/segregated_wallet_bloc.dart';
 import 'package:btc_business/features/wallet/segregated_wallet/bloc/segregated_wallet_event.dart';
 import 'package:btc_business/features/wallet/segregated_wallet/bloc/segregated_wallet_state.dart';
+import 'package:btc_business/core/services/api_service.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
+
+  static void clearCache() {
+    _DashboardScreenState._cachedDashboard = null;
+    _DashboardScreenState._dashboardCacheTime = null;
+  }
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-class _DashboardScreenState extends State<DashboardScreen> {
+class _DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAliveClientMixin {
   // Modern Premium Design Tokens
   static const Color primary = Color(0xFF1B6B3A);
   static const Color accent = Color(0xFF10B981);
@@ -43,6 +49,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
   double _netProfit = 0.0;
   List<DashboardTransaction> _recentTransactions = [];
 
+  static DashboardCache? _cachedDashboard;
+  static DateTime? _dashboardCacheTime;
+  static const Duration _cacheDuration = Duration(minutes: 2);
+
+  @override
+  bool get wantKeepAlive => true;
+
   @override
   void initState() {
     super.initState();
@@ -50,8 +63,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _loadDashboardData();
   }
 
-  Future<void> _loadDashboardData() async {
+  Future<void> _loadDashboardData({bool force = false}) async {
     print('DashboardScreen: _loadDashboardData started');
+    final isCacheValid = _cachedDashboard != null &&
+        _dashboardCacheTime != null &&
+        DateTime.now().difference(_dashboardCacheTime!) < _cacheDuration;
+
+    if (!force && isCacheValid) {
+      _applyCachedDashboard(_cachedDashboard!);
+      return;
+    }
+
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -90,10 +112,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
       );
       print('DashboardScreen: Total purchases sum: ₹$purchasesSum');
 
-      // 4. Calculate Net Profit
-      final double profit = salesSum - expensesSum - purchasesSum;
+      // 4. Fetch dynamic profit/loss calculation metrics from backend directly to match web
+      double fetchedSalesSum = 0.0;
+      double fetchedExpensesSum = 0.0;
+      double fetchedProfit = 0.0;
+      try {
+        final plRes = await ApiService().get('/accounting/profit-loss');
+        if (plRes != null && plRes['success'] == true && plRes['data'] != null) {
+          final data = plRes['data'] as Map<String, dynamic>;
+          fetchedSalesSum = (data['gross_revenue'] as num?)?.toDouble() ?? 0.0;
+          fetchedExpensesSum = (data['total_expenses'] as num?)?.toDouble() ?? 0.0;
+          fetchedProfit = (data['net_profit'] as num?)?.toDouble() ?? 0.0;
+        }
+      } catch (e) {
+        print('DashboardScreen: Failed to fetch profit-loss API, defaulting: $e');
+        fetchedSalesSum = salesSum;
+        fetchedExpensesSum = expensesSum;
+        fetchedProfit = salesSum - expensesSum - purchasesSum;
+      }
       print(
-        'DashboardScreen: Net profit calculated: ₹$profit (Sales: ₹$salesSum - Expenses: ₹$expensesSum - Purchases: ₹$purchasesSum)',
+        'DashboardScreen: P&L metrics: Revenue: ₹$fetchedSalesSum, Expenses: ₹$fetchedExpensesSum, Profit: ₹$fetchedProfit',
       );
 
       // 5. Merge and compile recent transactions sorted by date
@@ -162,14 +200,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
         'DashboardScreen: Showing top ${aggregatedTxs.take(10).length} recent transactions',
       );
 
-      setState(() {
-        _totalSales = salesSum;
-        _totalExpenses = expensesSum;
-        _totalPurchases = purchasesSum;
-        _netProfit = profit;
-        _recentTransactions = aggregatedTxs.take(10).toList(); // Show top 10
-        _isLoading = false;
-      });
+      final cacheData = DashboardCache(
+        totalSales: fetchedSalesSum,
+        totalExpenses: fetchedExpensesSum,
+        totalPurchases: purchasesSum,
+        netProfit: fetchedProfit,
+        recentTransactions: aggregatedTxs.take(10).toList(),
+      );
+      _cachedDashboard = cacheData;
+      _dashboardCacheTime = DateTime.now();
+
+      _applyCachedDashboard(cacheData);
       print('DashboardScreen: Dashboard data loaded successfully');
     } catch (e) {
       print('DashboardScreen: ERROR loading dashboard data - $e');
@@ -181,8 +222,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  void _applyCachedDashboard(DashboardCache cache) {
+    setState(() {
+      _totalSales = cache.totalSales;
+      _totalExpenses = cache.totalExpenses;
+      _totalPurchases = cache.totalPurchases;
+      _netProfit = cache.netProfit;
+      _recentTransactions = cache.recentTransactions;
+      _isLoading = false;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     print('DashboardScreen: build called');
     final Size size = MediaQuery.of(context).size;
     final bool isTablet = size.width > 600;
@@ -242,7 +295,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   IconButton(
                     onPressed: () {
                       print('DashboardScreen: Refresh button pressed');
-                      _loadDashboardData();
+                      _loadDashboardData(force: true);
                     },
                     icon: const Icon(
                       Icons.refresh_rounded,
@@ -791,5 +844,21 @@ class DashboardTransaction {
     required this.themeColor,
     required this.icon,
     required this.isCredit,
+  });
+}
+
+class DashboardCache {
+  final double totalSales;
+  final double totalExpenses;
+  final double totalPurchases;
+  final double netProfit;
+  final List<DashboardTransaction> recentTransactions;
+
+  DashboardCache({
+    required this.totalSales,
+    required this.totalExpenses,
+    required this.totalPurchases,
+    required this.netProfit,
+    required this.recentTransactions,
   });
 }

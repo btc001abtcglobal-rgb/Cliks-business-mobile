@@ -266,7 +266,21 @@ class _LoginScreenState extends State<LoginScreen>
                               Align(
                                 alignment: Alignment.centerRight,
                                 child: TextButton(
-                                  onPressed: () {},
+                                  onPressed: () {
+                                    showDialog(
+                                      context: context,
+                                      builder: (dialogCtx) => AlertDialog(
+                                        title: const Text("Password Recovery Unavailable", style: TextStyle(fontWeight: FontWeight.w900)),
+                                        content: const Text("Password recovery is currently unavailable. Please contact system support admin details to verify credentials."),
+                                        actions: [
+                                          TextButton(
+                                            onPressed: () => Navigator.pop(dialogCtx),
+                                            child: const Text("Okay"),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  },
                                   style: TextButton.styleFrom(
                                     padding: EdgeInsets.zero,
                                     minimumSize: Size.zero,

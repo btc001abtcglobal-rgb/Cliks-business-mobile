@@ -214,7 +214,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                                 padding: const EdgeInsets.symmetric(horizontal: 14),
                                 child: DropdownButtonHideUnderline(
                                   child: DropdownButtonFormField<String>(
-                                    value: selectedEmpId,
+                                    initialValue: selectedEmpId,
                                     hint: const Text("Choose an employee", style: TextStyle(color: textSub, fontSize: 11, fontWeight: FontWeight.w400)),
                                     decoration: const InputDecoration(border: InputBorder.none, isDense: true, contentPadding: EdgeInsets.symmetric(vertical: 10)),
                                     dropdownColor: Colors.white,
@@ -417,7 +417,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                                 padding: const EdgeInsets.symmetric(horizontal: 14),
                                 child: DropdownButtonHideUnderline(
                                   child: DropdownButtonFormField<String>(
-                                    value: selectedEmpId,
+                                    initialValue: selectedEmpId,
                                     hint: const Text("Choose an employee", style: TextStyle(color: textSub, fontSize: 11, fontWeight: FontWeight.w400)),
                                     decoration: const InputDecoration(border: InputBorder.none, isDense: true, contentPadding: EdgeInsets.symmetric(vertical: 10)),
                                     dropdownColor: Colors.white,
