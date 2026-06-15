@@ -52,7 +52,7 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
   @override
   void initState() {
     super.initState();
-    _loadLocalPreferences();
+    _loadLocalPreferences().then((_) => _loadApiSettings());
     _fetchProfile();
   }
 
@@ -66,6 +66,39 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
         notifEmail = prefs.getBool('notif_email') ?? true;
         notifPush = prefs.getBool('notif_push') ?? true;
       });
+    } catch (e) {
+      // Graceful error fallback
+    }
+  }
+
+  Future<void> _loadApiSettings() async {
+    try {
+      final response = await ApiService().get('/settings');
+      if (response != null && response['success'] == true && response['data'] != null) {
+        final settings = response['data'] as Map<String, dynamic>;
+        setState(() {
+          if (settings.containsKey('notif_sms')) {
+            notifSms = settings['notif_sms'] == true || settings['notif_sms'] == 1 || settings['notif_sms'] == 'true';
+          }
+          if (settings.containsKey('notif_email')) {
+            notifEmail = settings['notif_email'] == true || settings['notif_email'] == 1 || settings['notif_email'] == 'true';
+          }
+          if (settings.containsKey('notif_push')) {
+            notifPush = settings['notif_push'] == true || settings['notif_push'] == 1 || settings['notif_push'] == 'true';
+          }
+          if (settings.containsKey('biometric_enabled')) {
+            biometricEnabled = settings['biometric_enabled'] == true || settings['biometric_enabled'] == 1 || settings['biometric_enabled'] == 'true';
+          }
+        });
+      }
+    } catch (e) {
+      // Graceful error fallback
+    }
+  }
+
+  Future<void> _updateSettingsApi(String key, bool value) async {
+    try {
+      await ApiService().patch('/settings', body: {key: value});
     } catch (e) {
       // Graceful error fallback
     }
@@ -100,6 +133,7 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
             setState(() {
               biometricEnabled = true;
             });
+            _updateSettingsApi('biometric_enabled', true);
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
                 content: Text('Biometric hardware login enabled successfully!'),
@@ -124,6 +158,7 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
         setState(() {
           biometricEnabled = false;
         });
+        _updateSettingsApi('biometric_enabled', false);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Biometric login disabled.'),
@@ -422,6 +457,7 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
                             (v) {
                               setState(() => notifSms = v);
                               _updateLocalPreference('notif_sms', v);
+                              _updateSettingsApi('notif_sms', v);
                             },
                           ),
                           _buildSwitchCard(
@@ -432,6 +468,7 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
                             (v) {
                               setState(() => notifEmail = v);
                               _updateLocalPreference('notif_email', v);
+                              _updateSettingsApi('notif_email', v);
                             },
                           ),
                           _buildSwitchCard(
@@ -442,6 +479,7 @@ class _ProfileScreenState extends State<ProfileScreen> with AutomaticKeepAliveCl
                             (v) {
                               setState(() => notifPush = v);
                               _updateLocalPreference('notif_push', v);
+                              _updateSettingsApi('notif_push', v);
                             },
                           ),
 

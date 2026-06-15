@@ -3,37 +3,45 @@ import '../../../../../core/services/api_service.dart';
 import '../../../dashboard/widgets/app_drawer.dart';
 
 class PosProduct {
+  final int id;
   final String name;
   final String sku;
   final double price;
   int stock;
   final String category;
+  final double taxPercentage;
 
   PosProduct({
+    required this.id,
     required this.name,
     required this.sku,
     required this.price,
     required this.stock,
     required this.category,
+    required this.taxPercentage,
   });
 
   factory PosProduct.fromJson(Map<String, dynamic> json) {
     return PosProduct(
+      id: json['id'] as int? ?? 0,
       name: json['name'] as String? ?? '',
       sku: json['sku'] as String? ?? '',
       price: (json['selling_price'] as num?)?.toDouble() ?? 0.0,
       stock: (json['quantity'] as num?)?.toInt() ?? 0,
       category: json['category'] as String? ?? 'General',
+      taxPercentage: (json['tax_percentage'] as num?)?.toDouble() ?? 0.0,
     );
   }
 
   Map<String, dynamic> toJson() {
     return {
+      'id': id,
       'name': name,
       'sku': sku,
       'selling_price': price,
       'quantity': stock,
       'category': category,
+      'tax_percentage': taxPercentage,
     };
   }
 }
@@ -41,11 +49,22 @@ class PosProduct {
 class PosCartItem {
   final PosProduct product;
   int quantity;
+  // Controller keeps the qty text-field in sync with +/− button taps
+  late TextEditingController qtyController;
 
   PosCartItem({
     required this.product,
     required this.quantity,
-  });
+  }) {
+    qtyController = TextEditingController(text: '$quantity');
+  }
+
+  void dispose() => qtyController.dispose();
+
+  void updateQty(int newQty) {
+    quantity = newQty;
+    qtyController.text = '$newQty';
+  }
 
   double get subtotal => product.price * quantity;
 }
@@ -76,7 +95,7 @@ class _POSBillingScreenState extends State<POSBillingScreen> {
 
   // Billing configurations
   double _discountFlat = 0.0;
-  double _gstRatePercent = 18.0;
+  // Note: GST rate is per-product from product.taxPercentage; no global override
 
   final TextEditingController _discountController = TextEditingController(text: "0");
   final TextEditingController _customerController = TextEditingController();
@@ -135,7 +154,18 @@ class _POSBillingScreenState extends State<POSBillingScreen> {
   // --- Dynamic Math Computations ---
   double get _subtotal => _cart.fold(0.0, (sum, item) => sum + item.subtotal);
   double get _discountedSubtotal => (_subtotal - _discountFlat) < 0 ? 0.0 : (_subtotal - _discountFlat);
-  double get _gstAmount => _discountedSubtotal * (_gstRatePercent / 100);
+  double get _gstAmount {
+    if (_subtotal == 0) return 0.0;
+    double totalGst = 0.0;
+    for (var item in _cart) {
+      final double itemProportion = item.subtotal / _subtotal;
+      final double itemDiscount = _discountFlat * itemProportion;
+      final double itemDiscountedSubtotal = item.subtotal - itemDiscount;
+      final double taxableAmount = itemDiscountedSubtotal < 0 ? 0.0 : itemDiscountedSubtotal;
+      totalGst += taxableAmount * (item.product.taxPercentage / 100);
+    }
+    return totalGst;
+  }
   double get _rawTotal => _discountedSubtotal + _gstAmount;
   double get _roundedTotal => _rawTotal.roundToDouble();
   double get _roundOffDiff => _roundedTotal - _rawTotal;
@@ -235,11 +265,13 @@ class _POSBillingScreenState extends State<POSBillingScreen> {
                           final String category = categoryCtrl.text.trim();
 
                           final newProduct = PosProduct(
+                            id: 0,
                             name: nameCtrl.text.trim(),
                             sku: sku,
                             price: price,
                             stock: stock,
                             category: category,
+                            taxPercentage: 0.0,
                           );
 
                           final navigator = Navigator.of(context);
@@ -302,7 +334,7 @@ class _POSBillingScreenState extends State<POSBillingScreen> {
       final existingIndex = _cart.indexWhere((item) => item.product.sku == prod.sku);
       if (existingIndex >= 0) {
         if (_cart[existingIndex].quantity < prod.stock) {
-          _cart[existingIndex].quantity++;
+          _cart[existingIndex].updateQty(_cart[existingIndex].quantity + 1);
         }
       } else {
         _cart.add(PosCartItem(product: prod, quantity: 1));
@@ -334,21 +366,35 @@ class _POSBillingScreenState extends State<POSBillingScreen> {
     final double settledAmt = _roundedTotal;
 
     final body = {
+      'client_name': _customerController.text.trim().isNotEmpty ? _customerController.text.trim() : 'Walk-in Customer',
+      'client_email': null,
+      'amount': _subtotal,
+      'tax_amount': _gstAmount,
+      'total_amount': settledAmt,
+      'paid_amount': settledAmt,
+      'due_amount': 0.0,
+      'discount_amount': _discountFlat,
+      'round_off': _roundOffDiff,
+      'payment_mode': gateway,
       'items': _cart.map((item) => {
-        'sku': item.product.sku,
+        'id': item.product.id,
+        'description': item.product.name,
         'quantity': item.quantity,
         'price': item.product.price,
+        'tax_rate': item.product.taxPercentage,
+        'total': item.subtotal,
+        'source': 'products',
       }).toList(),
-      'grand_total': settledAmt,
-      'payment_method': gateway,
-      'discount': _discountFlat,
-      'tax': _gstAmount,
     };
 
     ApiService().post('/pos/checkout', body: body).then((_) {
       _loadProducts();
       _loadTodaySummary();
       setState(() {
+        // Dispose qty controllers before clearing
+        for (final item in _cart) {
+          item.dispose();
+        }
         _cart.clear();
         _discountController.text = "0";
         _customerController.clear();
@@ -496,8 +542,9 @@ class _POSBillingScreenState extends State<POSBillingScreen> {
                                             onTap: () {
                                               setState(() {
                                                 if (item.quantity > 1) {
-                                                  item.quantity--;
+                                                  item.updateQty(item.quantity - 1);
                                                 } else {
+                                                  item.dispose();
                                                   _cart.removeAt(idx);
                                                 }
                                               });
@@ -514,8 +561,7 @@ class _POSBillingScreenState extends State<POSBillingScreen> {
                                             child: SizedBox(
                                               width: 50,
                                               child: TextFormField(
-                                                key: ValueKey(item.product.sku + '_qty_mob'),
-                                                initialValue: '${item.quantity}',
+                                                controller: item.qtyController,
                                                 keyboardType: TextInputType.number,
                                                 textAlign: TextAlign.center,
                                                 style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900),
@@ -540,7 +586,7 @@ class _POSBillingScreenState extends State<POSBillingScreen> {
                                             onTap: () {
                                               if (item.quantity < item.product.stock) {
                                                 setState(() {
-                                                  item.quantity++;
+                                                  item.updateQty(item.quantity + 1);
                                                 });
                                                 setModalState(() {});
                                               }
@@ -631,7 +677,7 @@ class _POSBillingScreenState extends State<POSBillingScreen> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text("GST (${_gstRatePercent.toInt()}%)", style: const TextStyle(color: textSub, fontSize: 12, fontWeight: FontWeight.bold)),
+                              const Text("GST (per-item rates)", style: TextStyle(color: textSub, fontSize: 12, fontWeight: FontWeight.bold)),
                               Text("₹${_gstAmount.toStringAsFixed(1)}", style: const TextStyle(color: textMain, fontSize: 12, fontWeight: FontWeight.bold)),
                             ],
                           ),

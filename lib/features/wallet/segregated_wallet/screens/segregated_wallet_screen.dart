@@ -1170,7 +1170,7 @@ class _SegregatedWalletScreenState extends State<SegregatedWalletScreen> {
     );
   }
 
-  Widget _buildWalletsList(BuildContext context, List<SegregatedWallet> wallets) {
+  Widget _buildWalletsList(BuildContext outerContext, List<SegregatedWallet> wallets) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: ListView.builder(
@@ -1256,14 +1256,14 @@ class _SegregatedWalletScreenState extends State<SegregatedWalletScreen> {
                     Row(
                       children: [
                         IconButton(
-                          onPressed: () => _openLedgerDrawer(context, wallet),
+                          onPressed: () => _openLedgerDrawer(outerContext, wallet),
                           icon: const Icon(Icons.history_rounded, color: textSub, size: 20),
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(),
                         ),
                         const SizedBox(width: 12),
                         IconButton(
-                          onPressed: () => _confirmDeleteWallet(context, wallet),
+                          onPressed: () => _confirmDeleteWallet(outerContext, wallet),
                           icon: Icon(Icons.delete_outline_rounded, color: Colors.red.shade400, size: 20),
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(),
@@ -1383,7 +1383,7 @@ class _SegregatedWalletScreenState extends State<SegregatedWalletScreen> {
                       child: SizedBox(
                         height: 44,
                         child: ElevatedButton.icon(
-                          onPressed: () => _openAddCashDrawer(context, wallet),
+                          onPressed: () => _openAddCashDrawer(outerContext, wallet),
                           icon: const Icon(Icons.add_rounded, color: primary, size: 16),
                           label: const Text(
                             "Allocate Cash",
@@ -1409,14 +1409,14 @@ class _SegregatedWalletScreenState extends State<SegregatedWalletScreen> {
                         height: 44,
                         child: ElevatedButton.icon(
                           onPressed: isComplete
-                                  ? () {
-                                  context.read<SegregatedWalletBloc>().add(
+                              ? () {
+                                  outerContext.read<SegregatedWalletBloc>().add(
                                         ClaimFunds(
                                           wallet.id,
                                           wallet.currentAmount,
                                         ),
                                       );
-                                  ScaffoldMessenger.of(context).showSnackBar(
+                                  ScaffoldMessenger.of(outerContext).showSnackBar(
                                     SnackBar(
                                       content: Row(
                                         children: [

@@ -7,6 +7,7 @@ import '../models/invoice_item.dart';
 import '../models/sales_invoice.dart';
 import '../widgets/choose_template_sheet.dart';
 import '../../../dashboard/widgets/app_drawer.dart';
+import '../../../../core/services/api_service.dart';
 
 class SalesInvoiceScreen extends StatelessWidget {
   const SalesInvoiceScreen({super.key});
@@ -39,6 +40,26 @@ class _SalesInvoiceContentState extends State<SalesInvoiceContent> {
 
   String _searchQuery = '';
   String _statusFilter = 'All Status';
+  List<Map<String, dynamic>> _bankAccounts = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadBankAccounts();
+  }
+
+  Future<void> _loadBankAccounts() async {
+    try {
+      final res = await ApiService().get('/accounting/bank-accounts');
+      if (res is Map && res['success'] == true && res['data'] is List) {
+        setState(() {
+          _bankAccounts = List<Map<String, dynamic>>.from(res['data']);
+        });
+      }
+    } catch (e) {
+      // ignore
+    }
+  }
 
   String _formatCurrency(double amount) {
     int amt = amount.toInt();
@@ -90,9 +111,14 @@ class _SalesInvoiceContentState extends State<SalesInvoiceContent> {
     final billingAddressController = TextEditingController();
     final shippingAddressController = TextEditingController();
     final loyaltyController = TextEditingController();
+    final paidAmountController = TextEditingController();
+    final cardNumberController = TextEditingController();
+    final cardExpiryController = TextEditingController();
+    final cardCvvController = TextEditingController();
+    final cardHolderController = TextEditingController();
 
+    String? selectedBankAccountId;
     String invoiceType = 'GST';
-    String invoiceStatus = 'Unpaid';
     String paymentMode = 'Cash';
     DateTime selectedDate = DateTime.now();
 
@@ -123,7 +149,19 @@ class _SalesInvoiceContentState extends State<SalesInvoiceContent> {
               totalGst += taxed;
             }
 
-            final totalAmount = subtotal - totalDiscount + totalGst;
+            final double redeemedAmt = (double.tryParse(loyaltyController.text.trim()) ?? 0.0) / 100.0;
+            final totalAmount = (subtotal - totalDiscount + totalGst - redeemedAmt).clamp(0.0, double.infinity);
+            final double paidVal = double.tryParse(paidAmountController.text.trim()) ?? 0.0;
+            final double dueVal = (totalAmount - paidVal).clamp(0.0, totalAmount);
+            
+            String calculatedStatus;
+            if (paidVal == 0.0) {
+              calculatedStatus = 'Unpaid';
+            } else if (paidVal < totalAmount) {
+              calculatedStatus = 'Partially Paid';
+            } else {
+              calculatedStatus = 'Paid';
+            }
 
             return Container(
               height: MediaQuery.of(context).size.height * 0.85,
@@ -233,15 +271,19 @@ class _SalesInvoiceContentState extends State<SalesInvoiceContent> {
                             const SizedBox(height: 16),
 
                             _buildInputField(
-                              label: "STATUS",
-                              child: DropdownButtonFormField<String>(
-                                initialValue: invoiceStatus,
-                                decoration: const InputDecoration(border: InputBorder.none, contentPadding: EdgeInsets.zero),
-                                style: const TextStyle(color: textMain, fontSize: 14, fontWeight: FontWeight.w600),
-                                items: ['Unpaid', 'Paid', 'Draft'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                                onChanged: (val) {
-                                  if (val != null) setModalState(() => invoiceStatus = val);
-                                },
+                              label: "STATUS (AUTO)",
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 8),
+                                child: Text(
+                                  calculatedStatus,
+                                  style: TextStyle(
+                                    color: calculatedStatus == 'Paid' 
+                                        ? accentGreen 
+                                        : (calculatedStatus == 'Partially Paid' ? Colors.orange : Colors.red),
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
                               ),
                             ),
                             const SizedBox(height: 16),
@@ -510,15 +552,104 @@ class _SalesInvoiceContentState extends State<SalesInvoiceContent> {
                             ),
                             const SizedBox(height: 20),
 
+                            if (paymentMode == 'Bank' || paymentMode == 'UPI') ...[
+                              _buildInputField(
+                                label: "SELECT BANK ACCOUNT",
+                                child: DropdownButtonFormField<String>(
+                                  value: selectedBankAccountId,
+                                  isExpanded: true,
+                                  hint: const Text("Select Bank Account", style: TextStyle(color: textSub, fontSize: 13)),
+                                  decoration: const InputDecoration(border: InputBorder.none, contentPadding: EdgeInsets.zero),
+                                  style: const TextStyle(color: textMain, fontSize: 14, fontWeight: FontWeight.w600),
+                                  items: _bankAccounts.map((acc) {
+                                    return DropdownMenuItem<String>(
+                                      value: acc['id']?.toString(),
+                                      child: Text("${acc['account_name'] ?? 'Main'} (${acc['account_number'] ?? 'No Number'})", maxLines: 1, overflow: TextOverflow.ellipsis),
+                                    );
+                                  }).toList(),
+                                  onChanged: (val) {
+                                    setModalState(() => selectedBankAccountId = val);
+                                  },
+                                ),
+                              ),
+                              const SizedBox(height: 20),
+                            ],
+
+                            if (paymentMode == 'Credit') ...[
+                              Column(
+                                children: [
+                                  _buildInputField(
+                                    label: "CARDHOLDER NAME",
+                                    child: TextFormField(
+                                      controller: cardHolderController,
+                                      decoration: const InputDecoration(border: InputBorder.none, hintText: "Cardholder Name", hintStyle: TextStyle(color: textSub, fontSize: 13), contentPadding: EdgeInsets.zero),
+                                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 16),
+                                  _buildInputField(
+                                    label: "CREDIT CARD NUMBER",
+                                    child: TextFormField(
+                                      controller: cardNumberController,
+                                      keyboardType: TextInputType.number,
+                                      decoration: const InputDecoration(border: InputBorder.none, hintText: "xxxx xxxx xxxx xxxx", hintStyle: TextStyle(color: textSub, fontSize: 13), contentPadding: EdgeInsets.zero),
+                                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 16),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: _buildInputField(
+                                          label: "EXPIRY DATE",
+                                          child: TextFormField(
+                                            controller: cardExpiryController,
+                                            decoration: const InputDecoration(border: InputBorder.none, hintText: "MM/YY", hintStyle: TextStyle(color: textSub, fontSize: 13), contentPadding: EdgeInsets.zero),
+                                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: _buildInputField(
+                                          label: "CVV",
+                                          child: TextFormField(
+                                            controller: cardCvvController,
+                                            obscureText: true,
+                                            keyboardType: TextInputType.number,
+                                            decoration: const InputDecoration(border: InputBorder.none, hintText: "xxx", hintStyle: TextStyle(color: textSub, fontSize: 13), contentPadding: EdgeInsets.zero),
+                                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 20),
+                                ],
+                              ),
+                            ],
+
                             Row(
                               children: [
                                 Expanded(
                                   child: _buildInputField(
                                     label: "PAID AMOUNT (₹)",
                                     child: TextFormField(
+                                      controller: paidAmountController,
                                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
                                       style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                                       decoration: const InputDecoration(border: InputBorder.none, hintText: "0", hintStyle: TextStyle(color: textSub, fontSize: 13), contentPadding: EdgeInsets.zero),
+                                      onChanged: (val) {
+                                        setModalState(() {});
+                                      },
+                                      validator: (val) {
+                                        if (val == null || val.trim().isEmpty) return null;
+                                        final d = double.tryParse(val.trim());
+                                        if (d == null) return "Invalid number";
+                                        if (d < 0) return "Cannot be negative";
+                                        if (d > totalAmount) return "Exceeds Total ₹${totalAmount.toStringAsFixed(1)}";
+                                        return null;
+                                      },
                                     ),
                                   ),
                                 ),
@@ -710,6 +841,21 @@ class _SalesInvoiceContentState extends State<SalesInvoiceContent> {
                                       ),
                                     ],
                                   ),
+                                  const SizedBox(height: 6),
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      const Text("Due Amount:", style: TextStyle(color: textSub, fontSize: 12, fontWeight: FontWeight.w600)),
+                                      Text(
+                                        _formatCurrency(dueVal),
+                                        style: TextStyle(
+                                          color: dueVal > 0.0 ? Colors.redAccent : Colors.green,
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                   const SizedBox(height: 8),
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -749,6 +895,18 @@ class _SalesInvoiceContentState extends State<SalesInvoiceContent> {
                                     child: ElevatedButton(
                                       onPressed: () {
                                         if (formKey.currentState!.validate()) {
+                                          final double finalPaidVal = double.tryParse(paidAmountController.text.trim()) ?? 0.0;
+                                          final double finalDueVal = (totalAmount - finalPaidVal).clamp(0.0, totalAmount);
+                                          
+                                          String finalStatus;
+                                          if (finalPaidVal == 0.0) {
+                                            finalStatus = 'Unpaid';
+                                          } else if (finalPaidVal < totalAmount) {
+                                            finalStatus = 'Partially Paid';
+                                          } else {
+                                            finalStatus = 'Paid';
+                                          }
+
                                           final newInv = SalesInvoice(
                                             invoiceNo: "INV-${300000 + count + 23726}",
                                             clientName: clientNameController.text.trim(),
@@ -760,12 +918,13 @@ class _SalesInvoiceContentState extends State<SalesInvoiceContent> {
                                                 : shippingAddressController.text.trim(),
                                             items: formItems,
                                             paymentMode: paymentMode,
-                                            paidAmount: totalAmount,
-                                            dueAmount: 0.0,
+                                            paidAmount: finalPaidVal,
+                                            dueAmount: finalDueVal,
                                             redeemedPoints: int.tryParse(loyaltyController.text) ?? 0,
                                             dueDate: selectedDate,
-                                            status: invoiceStatus,
+                                            status: finalStatus,
                                             totalAmount: totalAmount,
+                                            bankAccountId: (paymentMode == 'Bank' || paymentMode == 'UPI') ? selectedBankAccountId : null,
                                           );
 
                                           parentContext.read<SalesBloc>().add(AddSalesInvoice(newInv));
@@ -860,8 +1019,8 @@ class _SalesInvoiceContentState extends State<SalesInvoiceContent> {
             final invoices = state.invoices;
 
             final double totalInvoiced = invoices.fold(0.0, (sum, inv) => sum + inv.totalAmount);
-            final double paidRevenue = invoices.where((inv) => inv.status == 'Paid').fold(0.0, (sum, inv) => sum + inv.totalAmount);
-            final double outstandingBalance = totalInvoiced - paidRevenue;
+            final double paidRevenue = invoices.fold(0.0, (sum, inv) => sum + inv.paidAmount);
+            final double outstandingBalance = invoices.fold(0.0, (sum, inv) => sum + inv.dueAmount);
             final activeClients = invoices.map((inv) => inv.clientName.toLowerCase()).toSet().length;
 
             final List<SalesInvoice> filteredInvoices = invoices.where((inv) {
@@ -1085,7 +1244,7 @@ class _SalesInvoiceContentState extends State<SalesInvoiceContent> {
   }
 
   Widget _buildSearchFilterSection() {
-    final List<String> statuses = ['All Status', 'Paid', 'Unpaid', 'Draft'];
+    final List<String> statuses = ['All Status', 'Paid', 'Partially Paid', 'Unpaid', 'Draft'];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1203,12 +1362,16 @@ class _SalesInvoiceContentState extends State<SalesInvoiceContent> {
     final status = inv.status.toLowerCase();
     final isPaid = status == 'paid';
     final isUnpaid = status == 'unpaid';
+    final isPartial = status == 'partially paid';
 
     Color statusColor;
     Color statusBg;
     if (isPaid) {
       statusColor = const Color(0xFF10B981);
       statusBg = const Color(0xFFECFDF5);
+    } else if (isPartial) {
+      statusColor = Colors.orange;
+      statusBg = const Color(0xFFFFF7ED);
     } else if (isUnpaid) {
       statusColor = const Color(0xFFEF4444);
       statusBg = const Color(0xFFFEF2F2);

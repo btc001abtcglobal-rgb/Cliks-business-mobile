@@ -26,6 +26,18 @@ class SalesRepository {
       'due_date': invoice.dueDate.toIso8601String(),
       'status': invoice.status,
       'total_amount': invoice.totalAmount,
+      'bank_account_id': invoice.bankAccountId,
+      'amount': invoice.totalAmount - invoice.items.fold(0.0, (sum, i) {
+        final raw = i.price * i.qty;
+        return sum + raw * (i.gstPercent / 100.0);
+      }),
+      'tax_amount': invoice.items.fold(0.0, (sum, i) {
+        final raw = i.price * i.qty;
+        final disc = raw * (i.discountPercent / 100.0);
+        return sum + (raw - disc) * (i.gstPercent / 100.0);
+      }),
+      'invoice_type': 'GST',
+      'tax_type': 'Exclusive',
       'items': invoice.items.map((e) => e.toJson()).toList(),
     };
     final res = await _apiService.createSalesInvoice(data);

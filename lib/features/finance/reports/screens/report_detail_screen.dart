@@ -248,12 +248,9 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
         return _buildStockTable();
       case 7:
       case 18:
-      case 41:
         return _buildCustomersTable();
       case 8:
       case 17:
-      case 42:
-      case 43:
         return _buildSuppliersTable();
       case 9:
         return _buildAgingTable();
@@ -290,6 +287,18 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
         return _buildDailyBookTable();
       case 29:
         return _buildAllTransactionsTable();
+      case 32:
+        return _buildTrialBalanceTable();
+      case 39:
+        return _buildGstRateTable();
+      case 40:
+        return _buildForm27EQTable();
+      case 41:
+        return _buildTcsTable();
+      case 42:
+        return _buildTdsReceivableTable();
+      case 43:
+        return _buildTdsPayableTable();
       default:
         return _buildFallbackView();
     }
@@ -330,11 +339,12 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
         DataColumn(label: Text("Balance", style: TextStyle(fontWeight: FontWeight.bold))),
       ],
       rows: filtered.map((row) {
-        final invoiceNo = row['order_number'] ?? row['invoice_number'] ?? 'INV-${row['id']}';
-        final customer = row['customer'] ?? 'Walk-in';
-        final total = double.tryParse(row['grand_total']?.toString() ?? '') ?? 0.0;
+        final invoiceNo = row['invoice_number'] ?? row['order_number'] ?? 'INV-${row['id']}';
+        final customer = row['client_name'] ?? row['customer'] ?? 'Walk-in';
+        final total = double.tryParse(row['total_amount']?.toString() ?? '') ??
+                      double.tryParse(row['grand_total']?.toString() ?? '') ?? 0.0;
         final paid = double.tryParse(row['paid_amount']?.toString() ?? '') ?? 0.0;
-        final balance = total - paid;
+        final balance = double.tryParse(row['due_amount']?.toString() ?? '') ?? (total - paid);
         return DataRow(
           cells: [
             DataCell(Text(invoiceNo.toString(), style: const TextStyle(fontWeight: FontWeight.bold))),
@@ -1237,6 +1247,187 @@ class _ReportDetailScreenState extends State<ReportDetailScreen> {
   Widget _buildFallbackView() {
     return _buildEmptyState(
       "Live Engine Connection Acknowledged.\nCurrently, there are no dynamic records available to chart on this timeline.",
+    );
+  }
+
+  Widget _buildTrialBalanceTable() {
+    final data = _reportData;
+    if (data == null || data is! Map) return _buildEmptyState("No Trial Balance data compiled.");
+    
+    final cash = double.tryParse(data['cash']?.toString() ?? '') ?? 0.0;
+    final receivables = double.tryParse(data['receivables']?.toString() ?? '') ?? 0.0;
+    final expenses = double.tryParse(data['expenses']?.toString() ?? '') ?? 0.0;
+    final purchases = double.tryParse(data['purchases']?.toString() ?? '') ?? 0.0;
+    final payables = double.tryParse(data['payables']?.toString() ?? '') ?? 0.0;
+    final revenue = double.tryParse(data['revenue']?.toString() ?? '') ?? 0.0;
+    final capital = double.tryParse(data['capital']?.toString() ?? '') ?? 500000.0;
+    
+    final totalDebits = cash + receivables + expenses + purchases;
+    final totalCredits = payables + revenue + capital;
+    
+    return _buildScrollableTable(
+      columns: const [
+        DataColumn(label: Text("Account Category / Ledger Name", style: TextStyle(fontWeight: FontWeight.bold))),
+        DataColumn(label: Text("Debit (₹)", style: TextStyle(fontWeight: FontWeight.bold))),
+        DataColumn(label: Text("Credit (₹)", style: TextStyle(fontWeight: FontWeight.bold))),
+      ],
+      rows: [
+        DataRow(cells: [
+          const DataCell(Text("Cash & Bank Balances")),
+          DataCell(Text("₹${cash.toStringAsFixed(0)}")),
+          const DataCell(Text("-")),
+        ]),
+        DataRow(cells: [
+          const DataCell(Text("Trade Receivables (Outstanding sales)")),
+          DataCell(Text("₹${receivables.toStringAsFixed(0)}")),
+          const DataCell(Text("-")),
+        ]),
+        DataRow(cells: [
+          const DataCell(Text("Purchases / Cost of Goods Sourced")),
+          DataCell(Text("₹${purchases.toStringAsFixed(0)}")),
+          const DataCell(Text("-")),
+        ]),
+        DataRow(cells: [
+          const DataCell(Text("Operating Expenses")),
+          DataCell(Text("₹${expenses.toStringAsFixed(0)}")),
+          const DataCell(Text("-")),
+        ]),
+        DataRow(cells: [
+          const DataCell(Text("Trade Payables (Outstanding purchases)")),
+          const DataCell(Text("-")),
+          DataCell(Text("₹${payables.toStringAsFixed(0)}")),
+        ]),
+        DataRow(cells: [
+          const DataCell(Text("Sales Revenue")),
+          const DataCell(Text("-")),
+          DataCell(Text("₹${revenue.toStringAsFixed(0)}")),
+        ]),
+        DataRow(cells: [
+          const DataCell(Text("Owner's Equity / Initial Capital")),
+          const DataCell(Text("-")),
+          DataCell(Text("₹${capital.toStringAsFixed(0)}")),
+        ]),
+        DataRow(cells: [
+          const DataCell(Text("TOTAL DEBITS & CREDITS", style: TextStyle(fontWeight: FontWeight.bold))),
+          DataCell(Text("₹${totalDebits.toStringAsFixed(0)}", style: const TextStyle(fontWeight: FontWeight.bold, color: primaryGreen))),
+          DataCell(Text("₹${totalCredits.toStringAsFixed(0)}", style: const TextStyle(fontWeight: FontWeight.bold, color: primaryGreen))),
+        ]),
+      ],
+    );
+  }
+
+  Widget _buildGstRateTable() {
+    final list = _extractList(_reportData);
+    if (list.isEmpty) return _buildEmptyState("No GST transaction data found for rate breakdown.");
+    
+    return _buildScrollableTable(
+      columns: const [
+        DataColumn(label: Text("GST Slab (%)", style: TextStyle(fontWeight: FontWeight.bold))),
+        DataColumn(label: Text("Taxable Value (₹)", style: TextStyle(fontWeight: FontWeight.bold))),
+        DataColumn(label: Text("GST Tax Paid/Collected (₹)", style: TextStyle(fontWeight: FontWeight.bold))),
+      ],
+      rows: list.map((row) {
+        final slab = row['gst_percentage'] ?? '0';
+        final taxable = double.tryParse(row['taxable_value']?.toString() ?? '') ?? 0.0;
+        final tax = double.tryParse(row['gst_amount']?.toString() ?? '') ?? 0.0;
+        return DataRow(cells: [
+          DataCell(Text("$slab%")),
+          DataCell(Text("₹${taxable.toStringAsFixed(0)}")),
+          DataCell(Text("₹${tax.toStringAsFixed(0)}", style: const TextStyle(fontWeight: FontWeight.bold, color: primaryGreen))),
+        ]);
+      }).toList(),
+    );
+  }
+
+  Widget _buildForm27EQTable() {
+    final list = _extractList(_reportData);
+    if (list.isEmpty) return _buildEmptyState("No TCS collections recorded for Form 27EQ filing.");
+    
+    return _buildScrollableTable(
+      columns: const [
+        DataColumn(label: Text("Quarter", style: TextStyle(fontWeight: FontWeight.bold))),
+        DataColumn(label: Text("Total Transactions", style: TextStyle(fontWeight: FontWeight.bold))),
+        DataColumn(label: Text("Total Value (₹)", style: TextStyle(fontWeight: FontWeight.bold))),
+        DataColumn(label: Text("TCS Collected (₹)", style: TextStyle(fontWeight: FontWeight.bold))),
+      ],
+      rows: list.map((row) {
+        final quarter = row['quarter'] ?? 'FY 25-26';
+        final count = row['total_transactions'] ?? 0;
+        final val = double.tryParse(row['total_value']?.toString() ?? '') ?? 0.0;
+        final tcs = double.tryParse(row['tcs_collected']?.toString() ?? '') ?? 0.0;
+        return DataRow(cells: [
+          DataCell(Text(quarter.toString(), style: const TextStyle(fontWeight: FontWeight.bold))),
+          DataCell(Text(count.toString())),
+          DataCell(Text("₹${val.toStringAsFixed(0)}")),
+          DataCell(Text("₹${tcs.toStringAsFixed(0)}", style: const TextStyle(color: primaryGreen, fontWeight: FontWeight.bold))),
+        ]);
+      }).toList(),
+    );
+  }
+
+  Widget _buildTcsTable() {
+    final list = _extractList(_reportData);
+    if (list.isEmpty) return _buildEmptyState("No TCS receivables aggregated.");
+    return _buildScrollableTable(
+      columns: const [
+        DataColumn(label: Text("Customer Name", style: TextStyle(fontWeight: FontWeight.bold))),
+        DataColumn(label: Text("Invoice Volume (₹)", style: TextStyle(fontWeight: FontWeight.bold))),
+        DataColumn(label: Text("TCS Collected (₹)", style: TextStyle(fontWeight: FontWeight.bold))),
+      ],
+      rows: list.map((row) {
+        final client = row['client_name'] ?? 'Walk-in';
+        final vol = double.tryParse(row['total_amount']?.toString() ?? '') ?? 0.0;
+        final tcs = double.tryParse(row['tcs_amount']?.toString() ?? '') ?? 0.0;
+        return DataRow(cells: [
+          DataCell(Text(client.toString(), style: const TextStyle(fontWeight: FontWeight.bold))),
+          DataCell(Text("₹${vol.toStringAsFixed(0)}")),
+          DataCell(Text("₹${tcs.toStringAsFixed(0)}", style: const TextStyle(color: primaryGreen, fontWeight: FontWeight.bold))),
+        ]);
+      }).toList(),
+    );
+  }
+
+  Widget _buildTdsReceivableTable() {
+    final list = _extractList(_reportData?['receivables']);
+    if (list.isEmpty) return _buildEmptyState("No TDS receivables recorded.");
+    return _buildScrollableTable(
+      columns: const [
+        DataColumn(label: Text("Client Name", style: TextStyle(fontWeight: FontWeight.bold))),
+        DataColumn(label: Text("Sales Value (₹)", style: TextStyle(fontWeight: FontWeight.bold))),
+        DataColumn(label: Text("TDS Withheld (₹)", style: TextStyle(fontWeight: FontWeight.bold))),
+      ],
+      rows: list.map((row) {
+        final client = row['client_name'] ?? 'Walk-in';
+        final vol = double.tryParse(row['total_amount']?.toString() ?? '') ?? 0.0;
+        final tds = double.tryParse(row['tds_amount']?.toString() ?? '') ?? 0.0;
+        return DataRow(cells: [
+          DataCell(Text(client.toString(), style: const TextStyle(fontWeight: FontWeight.bold))),
+          DataCell(Text("₹${vol.toStringAsFixed(0)}")),
+          DataCell(Text("₹${tds.toStringAsFixed(0)}", style: const TextStyle(color: primaryGreen, fontWeight: FontWeight.bold))),
+        ]);
+      }).toList(),
+    );
+  }
+
+  Widget _buildTdsPayableTable() {
+    final list = _extractList(_reportData?['payables']);
+    if (list.isEmpty) return _buildEmptyState("No TDS payables recorded.");
+    return _buildScrollableTable(
+      columns: const [
+        DataColumn(label: Text("Supplier Name", style: TextStyle(fontWeight: FontWeight.bold))),
+        DataColumn(label: Text("Purchase Value (₹)", style: TextStyle(fontWeight: FontWeight.bold))),
+        DataColumn(label: Text("TDS Deducted (₹)", style: TextStyle(fontWeight: FontWeight.bold))),
+      ],
+      rows: list.map((row) {
+        final supplier = row['supplier_name'] ?? 'Vendor';
+        final vol = double.tryParse(row['grand_total']?.toString() ?? '') ?? 0.0;
+        final tds = double.tryParse(row['tds_amount']?.toString() ?? '') ?? 0.0;
+        return DataRow(cells: [
+          DataCell(Text(supplier.toString(), style: const TextStyle(fontWeight: FontWeight.bold))),
+          DataCell(Text("₹${vol.toStringAsFixed(0)}")),
+          DataCell(Text("₹${tds.toStringAsFixed(0)}", style: const TextStyle(color: accentCoral, fontWeight: FontWeight.bold))),
+        ]);
+      }).toList(),
     );
   }
 

@@ -32,12 +32,12 @@ class PurchaseItem {
 
   Map<String, dynamic> toJson() {
     return {
-      'productName': productName,
+      'product_name': productName,
       'sku': sku,
-      'purchaseCost': purchaseCost,
-      'qty': qty,
-      'discountPercent': discountPercent,
-      'gstPercent': gstPercent,
+      'purchase_price': purchaseCost,
+      'quantity': qty,
+      'discount': discountPercent,
+      'gst_percentage': gstPercent,
     };
   }
 }

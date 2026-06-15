@@ -15,10 +15,9 @@ class SalesBloc extends Bloc<SalesEvent, SalesState> {
     on<LoadSalesInvoices>((event, emit) async {
       emit(SalesLoading());
       try {
-        if (_invoices.isEmpty) {
-          final data = await _repository.getSalesInvoices();
-          _invoices.addAll(data);
-        }
+        final data = await _repository.getSalesInvoices();
+        _invoices.clear();
+        _invoices.addAll(data);
         emit(SalesLoaded(List.from(_invoices), activeTemplate: _activeTemplate));
       } catch (e) {
         emit(SalesError(e.toString()));

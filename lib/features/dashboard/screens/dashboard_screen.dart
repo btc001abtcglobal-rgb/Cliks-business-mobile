@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:btc_business/features/finance/sales/repository/sales_repository.dart';
@@ -8,6 +9,14 @@ import 'package:btc_business/features/wallet/segregated_wallet/bloc/segregated_w
 import 'package:btc_business/features/wallet/segregated_wallet/bloc/segregated_wallet_event.dart';
 import 'package:btc_business/features/wallet/segregated_wallet/bloc/segregated_wallet_state.dart';
 import 'package:btc_business/core/services/api_service.dart';
+import 'package:btc_business/features/finance/sales/screens/sales_orders_screen.dart';
+import 'package:btc_business/features/inventory/products/screens/products_screen.dart';
+import 'package:btc_business/features/finance/sales/screens/pos_billing_screen.dart';
+import 'package:btc_business/features/finance/expenses/screens/expenses_screen.dart';
+import 'package:btc_business/features/people/attendance/screens/attendance_screen.dart';
+import 'package:btc_business/features/finance/suppliers/screens/suppliers_screen.dart';
+import 'package:btc_business/features/dashboard/screens/additional_drawer_screens.dart';
+import 'package:btc_business/core/navigation/screen_manager.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -59,12 +68,10 @@ class _DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAli
   @override
   void initState() {
     super.initState();
-    print('DashboardScreen: initState called');
     _loadDashboardData();
   }
 
   Future<void> _loadDashboardData({bool force = false}) async {
-    print('DashboardScreen: _loadDashboardData started');
     final isCacheValid = _cachedDashboard != null &&
         _dashboardCacheTime != null &&
         DateTime.now().difference(_dashboardCacheTime!) < _cacheDuration;
@@ -81,67 +88,58 @@ class _DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAli
 
     try {
       // 1. Fetch sales invoices
-      print('DashboardScreen: Fetching sales invoices...');
       final invoices = await _salesRepo.getSalesInvoices();
-      print('DashboardScreen: Retrieved ${invoices.length} sales invoices');
       final double salesSum = invoices.fold(
         0.0,
         (sum, item) => sum + item.totalAmount,
       );
-      print('DashboardScreen: Total sales sum: ₹$salesSum');
 
       // 2. Fetch expenses data
-      print('DashboardScreen: Fetching expenses data...');
       final expensesMap = await _expensesRepo.getExpensesData();
       final List<ExpenseVoucher> vouchers =
           (expensesMap['vouchers'] as List?)?.cast<ExpenseVoucher>() ?? [];
-      print('DashboardScreen: Retrieved ${vouchers.length} expense vouchers');
       final double expensesSum = vouchers.fold(
         0.0,
         (sum, item) => sum + item.totalPaid,
       );
-      print('DashboardScreen: Total expenses sum: ₹$expensesSum');
 
       // 3. Fetch purchases
-      print('DashboardScreen: Fetching purchases...');
       final purchases = await _purchasesRepo.getPurchases();
-      print('DashboardScreen: Retrieved ${purchases.length} purchases');
       final double purchasesSum = purchases.fold(
         0.0,
         (sum, item) => sum + item.grandTotal,
       );
-      print('DashboardScreen: Total purchases sum: ₹$purchasesSum');
 
-      // 4. Fetch dynamic profit/loss calculation metrics from backend directly to match web
+      // 4. Fetch dashboard summary from the correct backend endpoint (/reports/dashboard-summary)
+      // This matches: CLIKS-BE/routes/reports.js → router.get('/dashboard-summary', ...)
+      // and is consistent with reports_api_service.dart which also uses /reports/dashboard-summary
       double fetchedSalesSum = 0.0;
       double fetchedExpensesSum = 0.0;
+      double fetchedPurchasesSum = 0.0;
       double fetchedProfit = 0.0;
       try {
-        final plRes = await ApiService().get('/accounting/profit-loss');
+        final plRes = await ApiService().get('/reports/dashboard-summary');
         if (plRes != null && plRes['success'] == true && plRes['data'] != null) {
           final data = plRes['data'] as Map<String, dynamic>;
-          fetchedSalesSum = (data['gross_revenue'] as num?)?.toDouble() ?? 0.0;
+          fetchedSalesSum = (data['total_sales'] as num?)?.toDouble() ?? 0.0;
           fetchedExpensesSum = (data['total_expenses'] as num?)?.toDouble() ?? 0.0;
-          fetchedProfit = (data['net_profit'] as num?)?.toDouble() ?? 0.0;
+          fetchedPurchasesSum = (data['total_purchases'] as num?)?.toDouble() ?? 0.0;
+          fetchedProfit = fetchedSalesSum - fetchedPurchasesSum - fetchedExpensesSum;
         }
       } catch (e) {
-        print('DashboardScreen: Failed to fetch profit-loss API, defaulting: $e');
+        if (kDebugMode) {
+          debugPrint('[Dashboard] Summary endpoint unavailable, using local aggregation: $e');
+        }
         fetchedSalesSum = salesSum;
         fetchedExpensesSum = expensesSum;
+        fetchedPurchasesSum = purchasesSum;
         fetchedProfit = salesSum - expensesSum - purchasesSum;
       }
-      print(
-        'DashboardScreen: P&L metrics: Revenue: ₹$fetchedSalesSum, Expenses: ₹$fetchedExpensesSum, Profit: ₹$fetchedProfit',
-      );
 
       // 5. Merge and compile recent transactions sorted by date
-      print('DashboardScreen: Aggregating transactions...');
       final List<DashboardTransaction> aggregatedTxs = [];
 
       for (var inv in invoices) {
-        print(
-          'DashboardScreen: Adding sales transaction - Client: ${inv.clientName}, Amount: ₹${inv.totalAmount}, Date: ${inv.dueDate}',
-        );
         aggregatedTxs.add(
           DashboardTransaction(
             title:
@@ -157,9 +155,6 @@ class _DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAli
       }
 
       for (var exp in vouchers) {
-        print(
-          'DashboardScreen: Adding expense transaction - Merchant: ${exp.merchant}, Amount: ₹${exp.totalPaid}, Date: ${exp.date}',
-        );
         aggregatedTxs.add(
           DashboardTransaction(
             title: exp.merchant.isNotEmpty ? exp.merchant : exp.category,
@@ -174,9 +169,6 @@ class _DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAli
       }
 
       for (var p in purchases) {
-        print(
-          'DashboardScreen: Adding purchase transaction - Supplier: ${p.supplierName}, Amount: ₹${p.grandTotal}, Date: ${p.purchaseDate}',
-        );
         aggregatedTxs.add(
           DashboardTransaction(
             title:
@@ -193,17 +185,11 @@ class _DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAli
 
       // Sort with latest first
       aggregatedTxs.sort((a, b) => b.date.compareTo(a.date));
-      print(
-        'DashboardScreen: Total transactions aggregated: ${aggregatedTxs.length}',
-      );
-      print(
-        'DashboardScreen: Showing top ${aggregatedTxs.take(10).length} recent transactions',
-      );
 
       final cacheData = DashboardCache(
         totalSales: fetchedSalesSum,
         totalExpenses: fetchedExpensesSum,
-        totalPurchases: purchasesSum,
+        totalPurchases: fetchedPurchasesSum,
         netProfit: fetchedProfit,
         recentTransactions: aggregatedTxs.take(10).toList(),
       );
@@ -211,9 +197,10 @@ class _DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAli
       _dashboardCacheTime = DateTime.now();
 
       _applyCachedDashboard(cacheData);
-      print('DashboardScreen: Dashboard data loaded successfully');
     } catch (e) {
-      print('DashboardScreen: ERROR loading dashboard data - $e');
+      if (kDebugMode) {
+        debugPrint('[Dashboard] ERROR loading dashboard data: $e');
+      }
       setState(() {
         _errorMessage =
             "Failed to load dashboard data. Please pull down to refresh.";
@@ -236,12 +223,8 @@ class _DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAli
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    print('DashboardScreen: build called');
     final Size size = MediaQuery.of(context).size;
     final bool isTablet = size.width > 600;
-    print(
-      'DashboardScreen: Screen size - Width: ${size.width}, isTablet: $isTablet',
-    );
 
     return Container(
       color: bg,
@@ -269,7 +252,6 @@ class _DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAli
                     builder:
                         (context) => IconButton(
                           onPressed: () {
-                            print('DashboardScreen: Drawer icon pressed');
                             Scaffold.of(context).openDrawer();
                           },
                           icon: const Icon(
@@ -294,7 +276,6 @@ class _DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAli
                   ),
                   IconButton(
                     onPressed: () {
-                      print('DashboardScreen: Refresh button pressed');
                       _loadDashboardData(force: true);
                     },
                     icon: const Icon(
@@ -312,8 +293,8 @@ class _DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAli
               child: RefreshIndicator(
                 color: primary,
                 onRefresh: () {
-                  print('DashboardScreen: Pull to refresh triggered');
-                  return _loadDashboardData();
+                  if (kDebugMode) print('DashboardScreen: Pull to refresh triggered');
+                  return _loadDashboardData(force: true);
                 },
                 child:
                     _isLoading
@@ -346,9 +327,6 @@ class _DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAli
                                 const SizedBox(height: 16),
                                 ElevatedButton.icon(
                                   onPressed: () {
-                                    print(
-                                      'DashboardScreen: Retry button pressed',
-                                    );
                                     _loadDashboardData();
                                   },
                                   icon: const Icon(Icons.refresh),
@@ -397,6 +375,10 @@ class _DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAli
 
                               // Interactive Dynamic Wallet Card
                               _buildWalletCard(),
+                              const SizedBox(height: 24),
+
+                              // Quick Action Center
+                              _buildQuickActions(context),
                               const SizedBox(height: 24),
 
                               // Section Header for Metrics
@@ -458,8 +440,149 @@ class _DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAli
     );
   }
 
+  Widget _buildQuickActions(BuildContext context) {
+    final actions = [
+      {
+        'label': 'New Invoice',
+        'icon': Icons.point_of_sale_rounded,
+        'color': const Color(0xFF1B6B3A),
+        'screenKey': 'pos_billing',
+        'builder': () => const POSBillingScreen(),
+      },
+      {
+        'label': 'Sales Orders',
+        'icon': Icons.shopping_cart_rounded,
+        'color': const Color(0xFF2563EB),
+        'screenKey': 'sales_orders',
+        'builder': () => const SalesOrdersScreen(),
+      },
+      {
+        'label': 'Add Product',
+        'icon': Icons.inventory_2_rounded,
+        'color': const Color(0xFFEA580C),
+        'screenKey': 'products',
+        'builder': () => const ProductsScreen(),
+      },
+      {
+        'label': 'Add Expense',
+        'icon': Icons.trending_up_rounded,
+        'color': const Color(0xFFDC2626),
+        'screenKey': 'expenses_registry',
+        'builder': () => const ExpensesScreen(initialTab: 'Registry'),
+      },
+      {
+        'label': 'Attendance',
+        'icon': Icons.watch_later_rounded,
+        'color': const Color(0xFF0891B2),
+        'screenKey': 'attendance',
+        'builder': () => const AttendanceScreen(),
+      },
+      {
+        'label': 'Suppliers',
+        'icon': Icons.group_rounded,
+        'color': const Color(0xFF7C3AED),
+        'screenKey': 'suppliers',
+        'builder': () => const SuppliersScreen(),
+      },
+      {
+        'label': 'Fin-Pro Hub',
+        'icon': Icons.business_center_rounded,
+        'color': const Color(0xFF004AAD),
+        'screenKey': 'fin_pro',
+        'builder': () => const FinProScreen(),
+      },
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          "Quick Action Center",
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w900,
+            color: textMain,
+          ),
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 85,
+          child: ListView.builder(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            itemCount: actions.length,
+            itemBuilder: (context, index) {
+              final action = actions[index];
+              final Color themeColor = action['color'] as Color;
+              return Container(
+                margin: const EdgeInsets.only(right: 12),
+                child: InkWell(
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => ScreenManager.getScreen(
+                          action['screenKey'] as String,
+                          action['builder'] as Widget Function(),
+                        ),
+                      ),
+                    );
+                  },
+                  borderRadius: BorderRadius.circular(20),
+                  child: Container(
+                    width: 110,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.02),
+                          blurRadius: 4,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: themeColor.withValues(alpha: 0.1),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            action['icon'] as IconData,
+                            color: themeColor,
+                            size: 16,
+                          ),
+                        ),
+                        Text(
+                          action['label'] as String,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w900,
+                            color: textMain,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildWalletCard() {
-    print('DashboardScreen: Building wallet card');
     return BlocBuilder<SegregatedWalletBloc, SegregatedWalletState>(
       builder: (context, state) {
         double aggregateBalance = 0.0;
@@ -471,11 +594,6 @@ class _DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAli
             (sum, w) => sum + w.currentAmount,
           );
           activeGoalWallets = state.wallets.length;
-          print(
-            'DashboardScreen: Wallet state loaded - Balance: ₹$aggregateBalance, Active Wallets: $activeGoalWallets',
-          );
-        } else {
-          print('DashboardScreen: Wallet state: ${state.runtimeType}');
         }
 
         return Container(
@@ -566,7 +684,6 @@ class _DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAli
                       Colors.white,
                       primary,
                       () {
-                        print('DashboardScreen: Sync Wallets button pressed');
                         context.read<SegregatedWalletBloc>().add(LoadWallets());
                       },
                     ),
@@ -615,10 +732,6 @@ class _DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAli
   }
 
   Widget _buildMetricsGrid(bool isTablet) {
-    print('DashboardScreen: Building metrics grid - isTablet: $isTablet');
-    print(
-      'DashboardScreen: Metrics values - Sales: ₹$_totalSales, Purchases: ₹$_totalPurchases, Expenses: ₹$_totalExpenses, Profit: ₹$_netProfit',
-    );
     return GridView.count(
       padding: EdgeInsets.zero,
       crossAxisCount: isTablet ? 4 : 2,
@@ -711,11 +824,7 @@ class _DashboardScreenState extends State<DashboardScreen> with AutomaticKeepAli
   }
 
   Widget _buildOperationsSection() {
-    print(
-      'DashboardScreen: Building operations section with ${_recentTransactions.length} transactions',
-    );
     if (_recentTransactions.isEmpty) {
-      print('DashboardScreen: No transactions to display');
       return Container(
         width: double.infinity,
         padding: const EdgeInsets.all(32),

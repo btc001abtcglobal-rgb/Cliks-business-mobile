@@ -41,8 +41,8 @@ class InvoiceItem {
       'qty': qty,
       'unit': unit,
       'price': price,
-      'discountPercent': discountPercent,
-      'gstPercent': gstPercent,
+      'discount_percent': discountPercent,
+      'gst_percent': gstPercent,
     };
   }
 }

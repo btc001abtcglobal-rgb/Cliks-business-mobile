@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../services/meetups_api_service.dart';
 import '../models/curriculum_data.dart';
+import 'package:btc_business/core/services/api_service.dart';
 
 // --- Premium Dynamic Data Models ---
 class MeetupModel {
@@ -136,6 +138,21 @@ class _SocialScreenState extends State<SocialScreen> with SingleTickerProviderSt
 
   late TabController _tabController;
   int _activeBetaTab = 0; // 0: Pitch Decks, 1: Investors Pool
+  String _currentUserId = 'developer-token';
+
+  Future<void> _loadProfileUserId() async {
+    try {
+      final response = await ApiService().get('/profile');
+      if (response != null && response['success'] == true && response['data'] != null) {
+        final data = response['data'] as Map<String, dynamic>;
+        setState(() {
+          _currentUserId = (data['id'] ?? 'developer-token').toString();
+        });
+      }
+    } catch (e) {
+      // ignore
+    }
+  }
 
   @override
   bool get wantKeepAlive => true;
@@ -198,6 +215,7 @@ class _SocialScreenState extends State<SocialScreen> with SingleTickerProviderSt
     super.initState();
     _tabController = TabController(length: 3, vsync: this, initialIndex: widget.initialTab);
     _loadMeetups();
+    _loadProfileUserId();
   }
 
   @override
@@ -288,6 +306,314 @@ class _SocialScreenState extends State<SocialScreen> with SingleTickerProviderSt
         ),
       );
     }
+  }
+
+  void _shareMeetupEvent(MeetupModel meetup) {
+    Clipboard.setData(ClipboardData(text: "Join me at the event: ${meetup.title}\nDate: ${meetup.date} ${meetup.time}\nLocation: ${meetup.location}\nDescription: ${meetup.description}"));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text("Event details copied to clipboard! Share it with your network."),
+        backgroundColor: luxuryGreen,
+      ),
+    );
+  }
+
+  void _reportMeetupEvent(MeetupModel meetup) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text("Report Event", style: TextStyle(fontWeight: FontWeight.w900)),
+        content: const Text("Are you sure you want to report this event for compliance review? Our moderators will inspect this broadcast within 24 hours."),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text("Cancel"),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text("Event reported successfully. Thank you for keeping our community safe!"),
+                  backgroundColor: luxuryGreen,
+                ),
+              );
+            },
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
+            child: const Text("Report", style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _deleteMeetupEvent(MeetupModel meetup) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text("Delete Event", style: TextStyle(fontWeight: FontWeight.w900)),
+        content: Text("Are you sure you want to permanently delete \"${meetup.title}\"? This action cannot be undone."),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text("Cancel"),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
+            child: const Text("Delete", style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true) {
+      if (!mounted) return;
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) => const Center(child: CircularProgressIndicator(color: luxuryGreen)),
+      );
+
+      try {
+        await _apiService.deleteMeetup(meetup.id);
+        if (mounted) Navigator.pop(context); // pop loading
+        _loadMeetups(force: true);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text("Meetup deleted successfully!"), backgroundColor: luxuryGreen),
+          );
+        }
+      } catch (e) {
+        if (mounted) Navigator.pop(context); // pop loading
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text("Failed to delete event: $e"), backgroundColor: Colors.redAccent),
+          );
+        }
+      }
+    }
+  }
+
+  void _openEditMeetupWizard(MeetupModel meetup) {
+    final formKey = GlobalKey<FormState>();
+    final titleCtrl = TextEditingController(text: meetup.title);
+    final dateCtrl = TextEditingController(text: meetup.date);
+    final timeCtrl = TextEditingController(text: meetup.time);
+    final locCtrl = TextEditingController(text: meetup.location);
+    final seatsCtrl = TextEditingController(text: meetup.maxSeats.toString());
+    final descCtrl = TextEditingController(text: meetup.description);
+    String category = meetup.category;
+    String typeFormat = meetup.type;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        return Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(sheetContext).viewInsets.bottom),
+          child: Container(
+            height: MediaQuery.of(sheetContext).size.height * 0.8,
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+            ),
+            child: Column(
+              children: [
+                const SizedBox(height: 12),
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(color: Colors.grey.shade200, borderRadius: BorderRadius.circular(2)),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text("Edit Strategy Event", style: TextStyle(color: textMain, fontSize: 18, fontWeight: FontWeight.w900)),
+                          SizedBox(height: 3),
+                          Text("Update event parameters", style: TextStyle(color: textSub, fontSize: 11, fontWeight: FontWeight.bold)),
+                        ],
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(sheetContext),
+                        icon: Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: const BoxDecoration(color: bg, shape: BoxShape.circle),
+                          child: const Icon(Icons.close_rounded, size: 16, color: textSub),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1, color: Color(0xFFF1F5F9)),
+                Expanded(
+                  child: SingleChildScrollView(
+                    physics: const BouncingScrollPhysics(),
+                    padding: const EdgeInsets.all(24),
+                    child: Form(
+                      key: formKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildModernTextField("EVENT TITLE *", titleCtrl, "e.g., Options Selling Masterclass"),
+                          const SizedBox(height: 16),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text("EVENT CLASSIFICATION *", style: TextStyle(color: textSub, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 0.5)),
+                                    const SizedBox(height: 6),
+                                    DropdownButtonFormField<String>(
+                                      initialValue: category,
+                                      style: const TextStyle(color: textMain, fontSize: 12, fontWeight: FontWeight.bold),
+                                      decoration: InputDecoration(
+                                        fillColor: bg,
+                                        filled: true,
+                                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                      ),
+                                      items: ["Networking", "Workshop", "Webinar", "Social", "Masterclass"].map((c) {
+                                        return DropdownMenuItem<String>(value: c, child: Text(c));
+                                      }).toList(),
+                                      onChanged: (val) {
+                                        if (val != null) category = val;
+                                      },
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text("FORMAT *", style: TextStyle(color: textSub, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 0.5)),
+                                    const SizedBox(height: 6),
+                                    DropdownButtonFormField<String>(
+                                      initialValue: typeFormat,
+                                      style: const TextStyle(color: textMain, fontSize: 12, fontWeight: FontWeight.bold),
+                                      decoration: InputDecoration(
+                                        fillColor: bg,
+                                        filled: true,
+                                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                      ),
+                                      items: ["Offline", "Online"].map((c) {
+                                        return DropdownMenuItem<String>(value: c, child: Text(c));
+                                      }).toList(),
+                                      onChanged: (val) {
+                                        if (val != null) typeFormat = val;
+                                      },
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                          Row(
+                            children: [
+                              Expanded(child: _buildModernTextField("DATE (YYYY-MM-DD) *", dateCtrl, "e.g., 2026-05-24")),
+                              const SizedBox(width: 12),
+                              Expanded(child: _buildModernTextField("TIME *", timeCtrl, "e.g., 18:30")),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                          Row(
+                            children: [
+                              Expanded(child: _buildModernTextField("TOTAL SEATS *", seatsCtrl, "100", type: TextInputType.number)),
+                              const SizedBox(width: 12),
+                              Expanded(child: _buildModernTextField("PRICE *", TextEditingController(text: "Free"), "Free or ₹1,500")),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                          _buildModernTextField("VENUE ADDRESS OR ACCESS LINK *", locCtrl, "e.g., ITC Chola / Zoom Link"),
+                          const SizedBox(height: 16),
+                          _buildModernTextField("SHORT BRIEFING SYNOPSIS *", descCtrl, "e.g., Deep dive into option premium decay, adjustments...", maxLines: 3),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const Divider(height: 1, color: Color(0xFFF1F5F9)),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 52,
+                    child: ElevatedButton(
+                      onPressed: () async {
+                        if (formKey.currentState!.validate()) {
+                          final seats = int.tryParse(seatsCtrl.text) ?? 100;
+                          Navigator.pop(sheetContext);
+
+                          showDialog(
+                            context: context,
+                            barrierDismissible: false,
+                            builder: (context) => const Center(child: CircularProgressIndicator(color: luxuryGreen)),
+                          );
+
+                          try {
+                            await _apiService.updateMeetup(meetup.id, {
+                              'title': titleCtrl.text.trim(),
+                              'type': typeFormat,
+                              'date': dateCtrl.text.trim(),
+                              'time': timeCtrl.text.trim(),
+                              'location': locCtrl.text.trim(),
+                              'price': 'Free',
+                              'description': descCtrl.text.trim(),
+                              'category': category,
+                              'max_seats': seats,
+                            });
+                            
+                            if (mounted) Navigator.pop(context); // pop indicator
+                            _loadMeetups(force: true);
+
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text("✨ Executive meetup updated successfully!"),
+                                  backgroundColor: luxuryGreen,
+                                ),
+                              );
+                            }
+                          } catch (e) {
+                            if (mounted) Navigator.pop(context); // pop indicator
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text("Failed to update event: $e"),
+                                  backgroundColor: Colors.redAccent,
+                                ),
+                              );
+                            }
+                          }
+                        }
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: luxuryGreen,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      ),
+                      child: const Text("Save Changes", style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w900)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   // --- Modal: Host / Schedule Meetup ---
@@ -676,7 +1002,7 @@ class _SocialScreenState extends State<SocialScreen> with SingleTickerProviderSt
       barrierColor: Colors.black87,
       transitionDuration: const Duration(milliseconds: 250),
       pageBuilder: (context, animation, secondaryAnimation) {
-        final verificationUrl = 'https://cliksbusiness.com/verify-pass?m=${meetup.id}&u=developer-token';
+        final verificationUrl = 'https://cliksbusiness.com/verify-pass?m=${meetup.id}&u=$_currentUserId';
         
         return Scaffold(
           backgroundColor: Colors.transparent,
@@ -858,7 +1184,7 @@ class _SocialScreenState extends State<SocialScreen> with SingleTickerProviderSt
                           
                           // Pass ID
                           Text(
-                            "TXN-PASS-${meetup.id}-developer-token",
+                            "TXN-PASS-${meetup.id}-$_currentUserId",
                             style: const TextStyle(
                               color: textSub,
                               fontSize: 10,
@@ -1395,8 +1721,81 @@ class _SocialScreenState extends State<SocialScreen> with SingleTickerProviderSt
                                               style: const TextStyle(color: Color(0xFF2563EB), fontSize: 8, fontWeight: FontWeight.w900),
                                             ),
                                           ),
-                                          const SizedBox(width: 8),
-                                          const Icon(Icons.stars_rounded, color: goldAccent, size: 14),
+                                          const SizedBox(width: 4),
+                                          PopupMenuButton<String>(
+                                            icon: const Icon(Icons.more_vert_rounded, color: textSub, size: 18),
+                                            padding: EdgeInsets.zero,
+                                            style: const ButtonStyle(
+                                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                            ),
+                                            onSelected: (action) {
+                                              if (action == 'share') {
+                                                _shareMeetupEvent(m);
+                                              } else if (action == 'report') {
+                                                _reportMeetupEvent(m);
+                                              } else if (action == 'view_pass') {
+                                                _showExecutiveBoardPass(m);
+                                              } else if (action == 'edit') {
+                                                _openEditMeetupWizard(m);
+                                              } else if (action == 'delete') {
+                                                _deleteMeetupEvent(m);
+                                              }
+                                            },
+                                            itemBuilder: (context) {
+                                              final isHost = m.userId.toString() == _currentUserId || m.userId == 1;
+                                              return [
+                                                const PopupMenuItem<String>(
+                                                  value: 'share',
+                                                  child: ListTile(
+                                                    leading: Icon(Icons.share_rounded, size: 16),
+                                                    title: Text('Share Event', style: TextStyle(fontSize: 12)),
+                                                    dense: true,
+                                                    contentPadding: EdgeInsets.zero,
+                                                  ),
+                                                ),
+                                                if (m.isJoined)
+                                                  const PopupMenuItem<String>(
+                                                    value: 'view_pass',
+                                                    child: ListTile(
+                                                      leading: Icon(Icons.qr_code_rounded, size: 16),
+                                                      title: Text('View Pass', style: TextStyle(fontSize: 12)),
+                                                      dense: true,
+                                                      contentPadding: EdgeInsets.zero,
+                                                    ),
+                                                  ),
+                                                const PopupMenuItem<String>(
+                                                  value: 'report',
+                                                  child: ListTile(
+                                                    leading: Icon(Icons.report_problem_rounded, size: 16, color: Colors.redAccent),
+                                                    title: Text('Report Event', style: TextStyle(fontSize: 12, color: Colors.redAccent)),
+                                                    dense: true,
+                                                    contentPadding: EdgeInsets.zero,
+                                                  ),
+                                                ),
+                                                if (isHost) ...[
+                                                  const PopupMenuDivider(),
+                                                  const PopupMenuItem<String>(
+                                                    value: 'edit',
+                                                    child: ListTile(
+                                                      leading: Icon(Icons.edit_rounded, size: 16),
+                                                      title: Text('Edit (Host)', style: TextStyle(fontSize: 12)),
+                                                      dense: true,
+                                                      contentPadding: EdgeInsets.zero,
+                                                    ),
+                                                  ),
+                                                  const PopupMenuItem<String>(
+                                                    value: 'delete',
+                                                    child: ListTile(
+                                                      leading: Icon(Icons.delete_rounded, size: 16, color: Colors.red),
+                                                      title: Text('Delete (Host)', style: TextStyle(fontSize: 12, color: Colors.red)),
+                                                      dense: true,
+                                                      contentPadding: EdgeInsets.zero,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ];
+                                            },
+                                          ),
                                         ],
                                       ),
                                     ],

@@ -4,6 +4,7 @@ import '../../../../features/dashboard/widgets/app_drawer.dart';
 
 class AttendanceLog {
   final String reference;
+  final int? employeeId;
   final String employeeName;
   final String employeeDept;
   final String checkIn;
@@ -16,6 +17,7 @@ class AttendanceLog {
 
   AttendanceLog({
     required this.reference,
+    this.employeeId,
     required this.employeeName,
     required this.employeeDept,
     required this.checkIn,
@@ -30,6 +32,7 @@ class AttendanceLog {
   factory AttendanceLog.fromJson(Map<String, dynamic> json) {
     return AttendanceLog(
       reference: json['id']?.toString() ?? '',
+      employeeId: json['employee_id'] as int?,
       employeeName: json['employee_name'] as String? ?? '',
       employeeDept: 'Operations', // Fallback as dept is not in backend
       checkIn: json['check_in_time'] as String? ?? '',
@@ -44,6 +47,7 @@ class AttendanceLog {
 
   Map<String, dynamic> toJson() {
     return {
+      'employee_id': employeeId,
       'employee_name': employeeName,
       'check_in_time': checkIn,
       'check_out_time': checkOut,
@@ -272,6 +276,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                           onPressed: () {
                             if (formKey.currentState!.validate()) {
                               final body = {
+                                'employee_id': int.tryParse(selectedEmpId ?? ''),
                                 'employee_name': selectedEmpName,
                                 'attendance_date': dateController.text.trim(),
                                 'missed_punch_reason': reasonController.text.trim(),
@@ -488,6 +493,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 
                               final newLog = AttendanceLog(
                                 reference: "LOG-2026-9${_logs.length + 82}",
+                                employeeId: int.tryParse(selectedEmpId ?? ''),
                                 employeeName: selectedEmpName ?? 'Unnamed Staff',
                                 employeeDept: selectedEmpDept ?? 'Operations',
                                 checkIn: checkInController.text.trim(),

@@ -54,7 +54,7 @@ class PayrollItem {
     );
   }
 
-  Map<String, dynamic> toJson() {
+  Map<String, dynamic> toJson({double? tdsDeduction, double? pfDeduction, double? esiDeduction}) {
     return {
       'employee_id': employeeId,
       'month': month,
@@ -66,6 +66,10 @@ class PayrollItem {
       'amount': netTakeHome,
       'account_number': bankAccount,
       'status': status.toLowerCase(),
+      // Deduction breakdown — allows backend to store statutory components correctly
+      if (tdsDeduction != null) 'tds_deduction': tdsDeduction,
+      if (pfDeduction != null)  'pf_deduction':  pfDeduction,
+      if (esiDeduction != null) 'esi_deduction': esiDeduction,
     };
   }
 }
@@ -519,7 +523,7 @@ class _PayrollScreenState extends State<PayrollScreen> {
                                 month: DateFormat('MMMM yyyy').format(DateTime.now()),
                               );
 
-                              ApiService().post('/payroll', body: newPayslip.toJson()).then((_) {
+                              ApiService().post('/payroll', body: newPayslip.toJson(tdsDeduction: tds)).then((_) {
                                 _loadPayrollRecords();
                                 if (!context.mounted) return;
                                 Navigator.pop(context);

@@ -124,6 +124,7 @@ class _DrawerHeaderState extends State<_DrawerHeader> {
     return InkWell(
       onTap: () {
         Navigator.pop(context);
+        Navigator.popUntil(context, (route) => route.isFirst);
         context.read<NavigationBloc>().add(NavigateTo(3)); // Navigate to Profile tab
       },
       child: Container(
@@ -235,6 +236,17 @@ class _DrawerBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    void navigateTo(String key, Widget Function() builder) {
+      Navigator.pop(context);
+      Navigator.popUntil(context, (route) => route.isFirst);
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => ScreenManager.getScreen(key, builder),
+        ),
+      );
+    }
+
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
       physics: const BouncingScrollPhysics(),
@@ -244,7 +256,11 @@ class _DrawerBody extends StatelessWidget {
           icon: Icons.dashboard_rounded,
           label: "Business Hub",
           isActive: true,
-          onTap: () => Navigator.pop(context),
+          onTap: () {
+            Navigator.pop(context);
+            Navigator.popUntil(context, (route) => route.isFirst);
+            context.read<NavigationBloc>().add(NavigateTo(0));
+          },
         ),
         
         const SizedBox(height: 24),
@@ -255,48 +271,24 @@ class _DrawerBody extends StatelessWidget {
           children: [
             _SubNavTile(
               label: "Accounting",
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => ScreenManager.getScreen(
-                      'accounting_pl',
-                      () => const AccountingGstScreen(initialTab: 'P&L'),
-                    ),
-                  ),
-                );
-              },
+              onTap: () => navigateTo(
+                'accounting_pl',
+                () => const AccountingGstScreen(initialTab: 'P&L'),
+              ),
             ),
             _SubNavTile(
               label: "Expenses",
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => ScreenManager.getScreen(
-                      'expenses_registry',
-                      () => const ExpensesScreen(initialTab: 'Registry'),
-                    ),
-                  ),
-                );
-              },
+              onTap: () => navigateTo(
+                'expenses_registry',
+                () => const ExpensesScreen(initialTab: 'Registry'),
+              ),
             ),
             _SubNavTile(
               label: "GST",
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => ScreenManager.getScreen(
-                      'gst_tax',
-                      () => const GstTaxScreen(initialTab: 'GSTR-1'),
-                    ),
-                  ),
-                );
-              },
+              onTap: () => navigateTo(
+                'gst_tax',
+                () => const GstTaxScreen(initialTab: 'GSTR-1'),
+              ),
             ),
           ],
         ),
@@ -306,63 +298,31 @@ class _DrawerBody extends StatelessWidget {
           children: [
             _SubNavTile(
               label: "Sales Invoice",
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => ScreenManager.getScreen(
-                      'sales_invoice',
-                      () => const SalesInvoiceScreen(),
-                    ),
-                  ),
-                );
-              },
+              onTap: () => navigateTo(
+                'sales_invoice',
+                () => const SalesInvoiceScreen(),
+              ),
             ),
             _SubNavTile(
               label: "Orders",
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => ScreenManager.getScreen(
-                      'sales_orders',
-                      () => const SalesOrdersScreen(),
-                    ),
-                  ),
-                );
-              },
+              onTap: () => navigateTo(
+                'sales_orders',
+                () => const SalesOrdersScreen(),
+              ),
             ),
             _SubNavTile(
               label: "Customers",
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => ScreenManager.getScreen(
-                      'customers',
-                      () => const CustomersScreen(),
-                    ),
-                  ),
-                );
-              },
+              onTap: () => navigateTo(
+                'customers',
+                () => const CustomersScreen(),
+              ),
             ),
             _SubNavTile(
               label: "Returns",
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => ScreenManager.getScreen(
-                      'returns',
-                      () => const ReturnsScreen(),
-                    ),
-                  ),
-                );
-              },
+              onTap: () => navigateTo(
+                'returns',
+                () => const ReturnsScreen(),
+              ),
             ),
           ],
         ),
@@ -372,33 +332,17 @@ class _DrawerBody extends StatelessWidget {
           children: [
             _SubNavTile(
               label: "Purchase Invoice",
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => ScreenManager.getScreen(
-                      'purchases_hub',
-                      () => const PurchasesHubScreen(),
-                    ),
-                  ),
-                );
-              },
+              onTap: () => navigateTo(
+                'purchases_hub',
+                () => const PurchasesHubScreen(),
+              ),
             ),
             _SubNavTile(
               label: "Suppliers",
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => ScreenManager.getScreen(
-                      'suppliers',
-                      () => const SuppliersScreen(),
-                    ),
-                  ),
-                );
-              },
+              onTap: () => navigateTo(
+                'suppliers',
+                () => const SuppliersScreen(),
+              ),
             ),
           ],
         ),
@@ -408,48 +352,24 @@ class _DrawerBody extends StatelessWidget {
           children: [
             _SubNavTile(
               label: "Products",
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => ScreenManager.getScreen(
-                      'products',
-                      () => const ProductsScreen(),
-                    ),
-                  ),
-                );
-              },
+              onTap: () => navigateTo(
+                'products',
+                () => const ProductsScreen(),
+              ),
             ),
             _SubNavTile(
               label: "Stocks",
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => ScreenManager.getScreen(
-                      'stocks',
-                      () => const StocksScreen(),
-                    ),
-                  ),
-                );
-              },
+              onTap: () => navigateTo(
+                'stocks',
+                () => const StocksScreen(),
+              ),
             ),
             _SubNavTile(
               label: "Warehouse",
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => ScreenManager.getScreen(
-                      'warehouse',
-                      () => const WarehouseScreen(),
-                    ),
-                  ),
-                );
-              },
+              onTap: () => navigateTo(
+                'warehouse',
+                () => const WarehouseScreen(),
+              ),
             ),
           ],
         ),
@@ -459,98 +379,50 @@ class _DrawerBody extends StatelessWidget {
           children: [
             _SubNavTile(
               label: "Staff",
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => ScreenManager.getScreen(
-                      'staff',
-                      () => const StaffScreen(),
-                    ),
-                  ),
-                );
-              },
+              onTap: () => navigateTo(
+                'staff',
+                () => const StaffScreen(),
+              ),
             ),
             _SubNavTile(
               label: "Attendance",
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => ScreenManager.getScreen(
-                      'attendance',
-                      () => const AttendanceScreen(),
-                    ),
-                  ),
-                );
-              },
+              onTap: () => navigateTo(
+                'attendance',
+                () => const AttendanceScreen(),
+              ),
             ),
             _SubNavTile(
               label: "Payroll",
-              onTap: () {
-                Navigator.pop(context);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => ScreenManager.getScreen(
-                      'payroll',
-                      () => const PayrollScreen(),
-                    ),
-                  ),
-                );
-              },
+              onTap: () => navigateTo(
+                'payroll',
+                () => const PayrollScreen(),
+              ),
             ),
           ],
         ),
         _NavTile(
           icon: Icons.point_of_sale_rounded,
           label: "POS Billing",
-          onTap: () {
-            Navigator.pop(context);
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => ScreenManager.getScreen(
-                  'pos_billing',
-                  () => const POSBillingScreen(),
-                ),
-              ),
-            );
-          },
+          onTap: () => navigateTo(
+            'pos_billing',
+            () => const POSBillingScreen(),
+          ),
         ),
         _NavTile(
           icon: Icons.analytics_rounded,
           label: "Reports",
-          onTap: () {
-            Navigator.pop(context);
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => ScreenManager.getScreen(
-                  'reports',
-                  () => const ReportsScreen(),
-                ),
-              ),
-            );
-          },
+          onTap: () => navigateTo(
+            'reports',
+            () => const ReportsScreen(),
+          ),
         ),
         _NavTile(
           icon: Icons.qr_code_scanner_rounded,
           label: "Barcode Generation",
-          onTap: () {
-            Navigator.pop(context);
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => ScreenManager.getScreen(
-                  'barcode',
-                  () => const BarcodeScreen(),
-                ),
-              ),
-            );
-          },
+          onTap: () => navigateTo(
+            'barcode',
+            () => const BarcodeScreen(),
+          ),
         ),
 
         const SizedBox(height: 24),
@@ -558,83 +430,43 @@ class _DrawerBody extends StatelessWidget {
         _NavTile(
           icon: Icons.monetization_on_rounded,
           label: "Fin-Pro",
-          onTap: () {
-            Navigator.pop(context);
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => ScreenManager.getScreen(
-                  'fin_pro',
-                  () => const FinProScreen(),
-                ),
-              ),
-            );
-          },
+          onTap: () => navigateTo(
+            'fin_pro',
+            () => const FinProScreen(),
+          ),
         ),
         _NavTile(
           icon: Icons.campaign_rounded,
           label: "Marketing Center",
-          onTap: () {
-            Navigator.pop(context);
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => ScreenManager.getScreen(
-                  'marketing',
-                  () => const MarketingScreen(),
-                ),
-              ),
-            );
-          },
+          onTap: () => navigateTo(
+            'marketing',
+            () => const MarketingScreen(),
+          ),
         ),
         _NavTile(
           icon: Icons.stars_rounded,
           label: "BETA Club",
           iconColor: Colors.amber,
-          onTap: () {
-            Navigator.pop(context);
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => ScreenManager.getScreen(
-                  'social_beta',
-                  () => const SocialScreen(initialTab: 2),
-                ),
-              ),
-            );
-          },
+          onTap: () => navigateTo(
+            'social_beta',
+            () => const SocialScreen(initialTab: 2),
+          ),
         ),
         _NavTile(
           icon: Icons.settings_rounded,
           label: "Settings",
-          onTap: () {
-            Navigator.pop(context);
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => ScreenManager.getScreen(
-                  'settings',
-                  () => const SettingsScreen(),
-                ),
-              ),
-            );
-          },
+          onTap: () => navigateTo(
+            'settings',
+            () => const SettingsScreen(),
+          ),
         ),
         _NavTile(
           icon: Icons.help_outline_rounded,
           label: "Helpdesk",
-          onTap: () {
-            Navigator.pop(context);
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => ScreenManager.getScreen(
-                  'helpdesk',
-                  () => const HelpdeskScreen(),
-                ),
-              ),
-            );
-          },
+          onTap: () => navigateTo(
+            'helpdesk',
+            () => const HelpdeskScreen(),
+          ),
         ),
       ],
     );

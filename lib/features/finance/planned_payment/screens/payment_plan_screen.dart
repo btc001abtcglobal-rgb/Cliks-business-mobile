@@ -57,6 +57,7 @@ class _PaymentPlanContentState extends State<PaymentPlanContent> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      resizeToAvoidBottomInset: true,
       backgroundColor: bg,
       appBar: AppBar(
         title: const Text(
@@ -664,252 +665,262 @@ class _CreatePlannedPaymentSheetState extends State<CreatePlannedPaymentSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: MediaQuery.of(context).size.height * 0.85,
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      child: Column(
-        children: [
-          const SizedBox(height: 12),
-          Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2))),
-          const SizedBox(height: 12),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  "Schedule Payment",
-                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: Color(0xFF064E3B)),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.close_rounded),
-                  onPressed: () => Navigator.pop(context),
-                ),
-              ],
-            ),
-          ),
-          const Divider(),
-          Expanded(
-            child: Form(
-              key: _formKey,
-              child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+    final double bottomPadding = MediaQuery.of(context).viewInsets.bottom;
+    return Padding(
+      padding: EdgeInsets.only(bottom: bottomPadding),
+      child: Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 12),
+            Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2))),
+            const SizedBox(height: 12),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  // Direction selector
-                  Row(
-                    children: [
-                      Expanded(
-                        child: GestureDetector(
-                          onTap: () => setState(() => _type = "SEND"),
-                          child: Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: _type == 'SEND' ? const Color(0xFFFEF2F2) : Colors.white,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: _type == 'SEND' ? Colors.redAccent : Colors.grey.shade300, width: _type == 'SEND' ? 2 : 1),
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(Icons.arrow_outward_rounded, color: _type == 'SEND' ? Colors.redAccent : Colors.grey),
-                                const SizedBox(width: 6),
-                                Text("I am Sending", style: TextStyle(fontWeight: FontWeight.bold, color: _type == 'SEND' ? Colors.redAccent : Colors.grey)),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: GestureDetector(
-                          onTap: () => setState(() => _type = "RECEIVE"),
-                          child: Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: _type == 'RECEIVE' ? const Color(0xFFF0FDF4) : Colors.white,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: _type == 'RECEIVE' ? _PaymentPlanContentState.secondary : Colors.grey.shade300, width: _type == 'RECEIVE' ? 2 : 1),
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(Icons.south_west_rounded, color: _type == 'RECEIVE' ? _PaymentPlanContentState.secondary : Colors.grey),
-                                const SizedBox(width: 6),
-                                Text("I am Receiving", style: TextStyle(fontWeight: FontWeight.bold, color: _type == 'RECEIVE' ? _PaymentPlanContentState.secondary : Colors.grey)),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+                  const Text(
+                    "Schedule Payment",
+                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: Color(0xFF064E3B)),
                   ),
-                  const SizedBox(height: 16),
-                  // Narrative Name
-                  TextFormField(
-                    controller: _nameController,
-                    decoration: InputDecoration(
-                      labelText: "Reference Name",
-                      hintText: "e.g. Rent, Freelance Payment",
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                      prefixIcon: const Icon(Icons.title_rounded),
-                    ),
-                    validator: (val) => (val == null || val.trim().isEmpty) ? 'Required' : null,
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () => Navigator.pop(context),
                   ),
-                  const SizedBox(height: 14),
-                  // People selectDropdown (Contact linking)
-                  BlocBuilder<PlannedPaymentBloc, PlannedPaymentState>(
-                    builder: (context, state) {
-                      List<Map<String, dynamic>> people = [];
-                      if (state is PlannedPaymentLoaded) {
-                        people = state.people;
-                      }
-                      return DropdownButtonFormField<int?>(
-                        initialValue: _selectedPersonId,
-                        decoration: InputDecoration(
-                          labelText: "Link to Person (Optional)",
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                          prefixIcon: const Icon(Icons.person_outline_rounded),
+                ],
+              ),
+            ),
+            const Divider(),
+            Expanded(
+              child: SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                child: Form(
+                  key: _formKey,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Direction selector
+                        Row(
+                          children: [
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () => setState(() => _type = "SEND"),
+                                child: Container(
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: _type == 'SEND' ? const Color(0xFFFEF2F2) : Colors.white,
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(color: _type == 'SEND' ? Colors.redAccent : Colors.grey.shade300, width: _type == 'SEND' ? 2 : 1),
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(Icons.arrow_outward_rounded, color: _type == 'SEND' ? Colors.redAccent : Colors.grey),
+                                      const SizedBox(width: 6),
+                                      Text("I am Sending", style: TextStyle(fontWeight: FontWeight.bold, color: _type == 'SEND' ? Colors.redAccent : Colors.grey)),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () => setState(() => _type = "RECEIVE"),
+                                child: Container(
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: _type == 'RECEIVE' ? const Color(0xFFF0FDF4) : Colors.white,
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(color: _type == 'RECEIVE' ? _PaymentPlanContentState.secondary : Colors.grey.shade300, width: _type == 'RECEIVE' ? 2 : 1),
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(Icons.south_west_rounded, color: _type == 'RECEIVE' ? _PaymentPlanContentState.secondary : Colors.grey),
+                                      const SizedBox(width: 6),
+                                      Text("I am Receiving", style: TextStyle(fontWeight: FontWeight.bold, color: _type == 'RECEIVE' ? _PaymentPlanContentState.secondary : Colors.grey)),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                        items: [
-                          const DropdownMenuItem(value: null, child: Text("None")),
-                          ...people.map((p) => DropdownMenuItem(
-                                value: p['id'] as int,
-                                child: Text(p['name'] as String),
-                              )),
-                        ],
-                        onChanged: (val) => setState(() => _selectedPersonId = val),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 14),
-                  // Amount & Category Row
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextFormField(
-                          controller: _amountController,
-                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        const SizedBox(height: 16),
+                        // Narrative Name
+                        TextFormField(
+                          controller: _nameController,
                           decoration: InputDecoration(
-                            labelText: "Amount (₹)",
-                            hintText: "0.00",
+                            labelText: "Reference Name",
+                            hintText: "e.g. Rent, Freelance Payment",
                             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                            prefixIcon: const Icon(Icons.title_rounded),
                           ),
                           validator: (val) => (val == null || val.trim().isEmpty) ? 'Required' : null,
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: DropdownButtonFormField<String>(
-                          initialValue: _category,
+                        const SizedBox(height: 14),
+                        // People selectDropdown (Contact linking)
+                        BlocBuilder<PlannedPaymentBloc, PlannedPaymentState>(
+                          builder: (context, state) {
+                            List<Map<String, dynamic>> people = [];
+                            if (state is PlannedPaymentLoaded) {
+                              people = state.people;
+                            }
+                            return DropdownButtonFormField<int?>(
+                              initialValue: _selectedPersonId,
+                              decoration: InputDecoration(
+                                labelText: "Link to Person (Optional)",
+                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                                prefixIcon: const Icon(Icons.person_outline_rounded),
+                              ),
+                              items: [
+                                const DropdownMenuItem(value: null, child: Text("None")),
+                                ...people.map((p) => DropdownMenuItem(
+                                      value: p['id'] as int,
+                                      child: Text(p['name'] as String),
+                                    )),
+                              ],
+                              onChanged: (val) => setState(() => _selectedPersonId = val),
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 14),
+                        // Amount & Category Row
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextFormField(
+                                controller: _amountController,
+                                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                decoration: InputDecoration(
+                                  labelText: "Amount (₹)",
+                                  hintText: "0.00",
+                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                                ),
+                                validator: (val) => (val == null || val.trim().isEmpty) ? 'Required' : null,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: DropdownButtonFormField<String>(
+                                initialValue: _category,
+                                decoration: InputDecoration(
+                                  labelText: "Category",
+                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                                ),
+                                items: const [
+                                  DropdownMenuItem(value: "General", child: Text("General")),
+                                  DropdownMenuItem(value: "Rent", child: Text("Rent")),
+                                  DropdownMenuItem(value: "Freelance", child: Text("Freelance")),
+                                  DropdownMenuItem(value: "Hosting", child: Text("Hosting")),
+                                ],
+                                onChanged: (val) => setState(() => _category = val ?? "General"),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        const Text(
+                          "SCHEDULE DATE",
+                          style: TextStyle(
+                            color: _PaymentPlanContentState.textSub,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        // Date Picker Inkwell
+                        InkWell(
+                          onTap: () async {
+                            final picked = await showDatePicker(
+                              context: context,
+                              initialDate: _dueDate,
+                              firstDate: DateTime.now().subtract(const Duration(days: 30)),
+                              lastDate: DateTime(2030),
+                            );
+                            if (picked != null) {
+                              setState(() => _dueDate = picked);
+                            }
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: Colors.grey.shade50,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: Colors.grey),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text("Due Date", style: TextStyle(color: _PaymentPlanContentState.textSub, fontSize: 10)),
+                                const SizedBox(height: 4),
+                                Text(
+                                  DateFormat('dd MMMM yyyy').format(_dueDate),
+                                  style: const TextStyle(fontWeight: FontWeight.bold, color: _PaymentPlanContentState.textMain),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        // Description Notes
+                        TextFormField(
+                          controller: _descController,
+                          maxLines: 2,
                           decoration: InputDecoration(
-                            labelText: "Category",
+                            labelText: "Notes (Optional)",
+                            hintText: "Add any payment comments...",
                             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                           ),
-                          items: const [
-                            DropdownMenuItem(value: "General", child: Text("General")),
-                            DropdownMenuItem(value: "Rent", child: Text("Rent")),
-                            DropdownMenuItem(value: "Freelance", child: Text("Freelance")),
-                            DropdownMenuItem(value: "Hosting", child: Text("Hosting")),
-                          ],
-                          onChanged: (val) => setState(() => _category = val ?? "General"),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    "SCHEDULE DATE",
-                    style: TextStyle(
-                      color: _PaymentPlanContentState.textSub,
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  // Date Picker Inkwell
-                  InkWell(
-                    onTap: () async {
-                      final picked = await showDatePicker(
-                        context: context,
-                        initialDate: _dueDate,
-                        firstDate: DateTime.now().subtract(const Duration(days: 30)),
-                        lastDate: DateTime(2030),
-                      );
-                      if (picked != null) {
-                        setState(() => _dueDate = picked);
-                      }
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: Colors.grey.shade50,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.grey),
+                ),
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.all(20),
+              color: Colors.grey.shade50,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(context),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text("Due Date", style: TextStyle(color: _PaymentPlanContentState.textSub, fontSize: 10)),
-                          const SizedBox(height: 4),
-                          Text(
-                            DateFormat('dd MMMM yyyy').format(_dueDate),
-                            style: const TextStyle(fontWeight: FontWeight.bold, color: _PaymentPlanContentState.textMain),
-                          ),
-                        ],
-                      ),
+                      child: const Text("Cancel", style: TextStyle(fontWeight: FontWeight.bold)),
                     ),
                   ),
-                  const SizedBox(height: 14),
-                  // Description Notes
-                  TextFormField(
-                    controller: _descController,
-                    maxLines: 2,
-                    decoration: InputDecoration(
-                      labelText: "Notes (Optional)",
-                      hintText: "Add any payment comments...",
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: _isSaving ? null : _save,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _PaymentPlanContentState.secondary,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                      child: _isSaving
+                          ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation(Colors.white)))
+                          : const Text("Schedule Payment", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                     ),
                   ),
                 ],
               ),
             ),
-          ),
-          Container(
-            padding: const EdgeInsets.all(20),
-            color: Colors.grey.shade50,
-            child: Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.pop(context),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    ),
-                    child: const Text("Cancel", style: TextStyle(fontWeight: FontWeight.bold)),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: _isSaving ? null : _save,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _PaymentPlanContentState.secondary,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    ),
-                    child: _isSaving
-                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation(Colors.white)))
-                        : const Text("Schedule Payment", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

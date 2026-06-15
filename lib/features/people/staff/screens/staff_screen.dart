@@ -49,15 +49,15 @@ class EmployeeItem {
       lastName: lastName,
       phone: json['phone'] as String? ?? '',
       email: json['email'] as String? ?? '',
-      department: json['role'] as String? ?? 'Operations',
-      designation: json['role'] as String? ?? 'Associate',
+      department: json['department'] as String? ?? json['role'] as String? ?? 'Operations',
+      designation: json['designation'] as String? ?? json['role'] as String? ?? 'Associate',
       basicSalary: (json['salary'] as num?)?.toDouble() ?? 0.0,
-      bankName: '',
-      bankAccount: '',
-      bankIfsc: '',
-      appraisalRating: 0.0,
-      kpiScore: 0,
-      shift: 'General (9AM - 6PM)',
+      bankName: json['bank_name'] as String? ?? '',
+      bankAccount: json['bank_account'] as String? ?? '',
+      bankIfsc: json['bank_ifsc'] as String? ?? '',
+      appraisalRating: (json['appraisal_rating'] as num?)?.toDouble() ?? 0.0,
+      kpiScore: (json['kpi_score'] as num?)?.toInt() ?? 0,
+      shift: json['shift'] as String? ?? 'General (9AM - 6PM)',
     );
   }
 
@@ -69,6 +69,12 @@ class EmployeeItem {
       'phone': phone,
       'salary': basicSalary,
       'status': 'active',
+      'department': department,
+      'designation': designation,
+      'bank_name': bankName,
+      'bank_account': bankAccount,
+      'bank_ifsc': bankIfsc,
+      'shift': shift,
     };
   }
 }
@@ -425,7 +431,7 @@ class _StaffScreenState extends State<StaffScreen> {
                                   ),
                                   const SizedBox(width: 12),
                                   Expanded(
-                                    child: _buildFormField("BANK NAME *", bankController, "State Bank of India"),
+                                    child: _buildOptionalFormField("BANK NAME (optional)", bankController, "State Bank of India"),
                                   ),
                                 ],
                               ),
@@ -434,11 +440,11 @@ class _StaffScreenState extends State<StaffScreen> {
                               Row(
                                 children: [
                                   Expanded(
-                                    child: _buildFormField("BANK ACCOUNT NO *", accountController, "31029312022"),
+                                    child: _buildOptionalFormField("BANK ACCOUNT NO (optional)", accountController, "31029312022"),
                                   ),
                                   const SizedBox(width: 12),
                                   Expanded(
-                                    child: _buildFormField("BANK IFSC CODE *", ifscController, "SBIN0001104"),
+                                    child: _buildOptionalFormField("BANK IFSC CODE (optional)", ifscController, "SBIN0001104"),
                                   ),
                                 ],
                               ),
@@ -521,6 +527,7 @@ class _StaffScreenState extends State<StaffScreen> {
     );
   }
 
+  /// Required form field with empty-string validation.
   Widget _buildFormField(String label, TextEditingController ctrl, String hint) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -553,6 +560,45 @@ class _StaffScreenState extends State<StaffScreen> {
               contentPadding: const EdgeInsets.symmetric(vertical: 12),
             ),
             validator: (val) => val == null || val.trim().isEmpty ? 'Required' : null,
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Optional form field — no validation, field may be left blank.
+  Widget _buildOptionalFormField(String label, TextEditingController ctrl, String hint) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            color: textSub,
+            fontSize: 9,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.3,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFFE2E8F0), width: 1.5),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: TextFormField(
+            controller: ctrl,
+            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: textMain),
+            decoration: InputDecoration(
+              hintText: hint,
+              hintStyle: const TextStyle(color: textSub, fontSize: 11, fontWeight: FontWeight.w400),
+              border: InputBorder.none,
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(vertical: 12),
+            ),
+            validator: (_) => null, // optional — skip validation
           ),
         ),
       ],

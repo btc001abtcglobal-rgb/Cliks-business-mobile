@@ -4,7 +4,8 @@ class GstInvoice {
   final String placeOfSupply;
   final double taxableValue;
   final double gstPercentage;
-  final double cgstSgst;
+  final double cgst;
+  final double sgst;
   final double igst;
   final double totalGst;
   final String reverseCharge;
@@ -17,13 +18,16 @@ class GstInvoice {
     required this.placeOfSupply,
     required this.taxableValue,
     required this.gstPercentage,
-    required this.cgstSgst,
+    required this.cgst,
+    required this.sgst,
     required this.igst,
     required this.totalGst,
     required this.reverseCharge,
     required this.status,
     required this.date,
   });
+
+  double get cgstSgst => cgst + sgst;
 
   factory GstInvoice.fromJson(Map<String, dynamic> json) {
     return GstInvoice(
@@ -34,9 +38,10 @@ class GstInvoice {
                     (json['taxableValue'] as num?)?.toDouble() ?? 0.0,
       gstPercentage: double.tryParse(json['gst_percentage']?.toString() ?? '') ?? 
                      (json['gstPercentage'] as num?)?.toDouble() ?? 0.0,
-      cgstSgst: double.tryParse(json['cgst_amount']?.toString() ?? '') ?? 
-                double.tryParse(json['sgst_amount']?.toString() ?? '') ??
-                (json['cgstSgst'] as num?)?.toDouble() ?? 0.0,
+      cgst: double.tryParse(json['cgst_amount']?.toString() ?? '') ?? 
+            (json['cgst'] as num?)?.toDouble() ?? 0.0,
+      sgst: double.tryParse(json['sgst_amount']?.toString() ?? '') ?? 
+            (json['sgst'] as num?)?.toDouble() ?? 0.0,
       igst: double.tryParse(json['igst_amount']?.toString() ?? '') ?? 
             (json['igst'] as num?)?.toDouble() ?? 0.0,
       totalGst: double.tryParse(json['total_tax']?.toString() ?? '') ?? 
@@ -57,7 +62,8 @@ class GstInvoice {
       'placeOfSupply': placeOfSupply,
       'taxableValue': taxableValue,
       'gstPercentage': gstPercentage,
-      'cgstSgst': cgstSgst,
+      'cgst': cgst,
+      'sgst': sgst,
       'igst': igst,
       'totalGst': totalGst,
       'reverseCharge': reverseCharge,

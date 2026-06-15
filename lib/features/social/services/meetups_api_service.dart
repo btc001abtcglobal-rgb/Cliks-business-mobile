@@ -26,6 +26,14 @@ class MeetupsApiService {
     await ApiService().patch('/meetups/$id/join');
   }
 
+  Future<void> deleteMeetup(int id) async {
+    await ApiService().delete('/meetups/$id');
+  }
+
+  Future<void> updateMeetup(int id, Map<String, dynamic> data) async {
+    await ApiService().patch('/meetups/$id', body: data);
+  }
+
   Future<List<Map<String, dynamic>>> fetchAttendees(int id) async {
     try {
       final res = await ApiService().get('/meetups/$id/attendees');

@@ -1452,21 +1452,31 @@ class _GstTaxScreenState extends State<GstTaxScreen> {
             decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey.shade100)),
             child: Column(
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text("CGST + SGST", style: TextStyle(color: textSub, fontSize: 11, fontWeight: FontWeight.w500)),
-                    Text(_formatCurrency(inv.cgstSgst), style: const TextStyle(color: textMain, fontSize: 11, fontWeight: FontWeight.w700)),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text("IGST", style: TextStyle(color: textSub, fontSize: 11, fontWeight: FontWeight.w500)),
-                    Text(_formatCurrency(inv.igst), style: const TextStyle(color: textMain, fontSize: 11, fontWeight: FontWeight.w700)),
-                  ],
-                ),
+                if (inv.igst == 0) ...[
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text("CGST", style: TextStyle(color: textSub, fontSize: 11, fontWeight: FontWeight.w500)),
+                      Text(_formatCurrency(inv.cgst), style: const TextStyle(color: textMain, fontSize: 11, fontWeight: FontWeight.w700)),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text("SGST", style: TextStyle(color: textSub, fontSize: 11, fontWeight: FontWeight.w500)),
+                      Text(_formatCurrency(inv.sgst), style: const TextStyle(color: textMain, fontSize: 11, fontWeight: FontWeight.w700)),
+                    ],
+                  ),
+                ] else ...[
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text("IGST", style: TextStyle(color: textSub, fontSize: 11, fontWeight: FontWeight.w500)),
+                      Text(_formatCurrency(inv.igst), style: const TextStyle(color: textMain, fontSize: 11, fontWeight: FontWeight.w700)),
+                    ],
+                  ),
+                ],
                 const Divider(height: 16),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,

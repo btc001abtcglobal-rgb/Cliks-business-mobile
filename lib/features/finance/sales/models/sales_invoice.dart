@@ -17,6 +17,8 @@ class SalesInvoice {
   final String status; // Paid, Unpaid, Draft
   final double totalAmount;
 
+  final String? bankAccountId;
+
   SalesInvoice({
     this.id,
     required this.invoiceNo,
@@ -33,6 +35,7 @@ class SalesInvoice {
     required this.dueDate,
     required this.status,
     required this.totalAmount,
+    this.bankAccountId,
   });
 
   factory SalesInvoice.fromJson(Map<String, dynamic> json) {
@@ -54,29 +57,31 @@ class SalesInvoice {
       dueDate: json['due_date'] != null 
           ? (DateTime.tryParse(json['due_date'].toString()) ?? DateTime.now())
           : (json['dueDate'] != null ? (DateTime.tryParse(json['dueDate'].toString()) ?? DateTime.now()) : DateTime.now()),
-      status: json['status']?.toString() ?? json['status']?.toString() ?? 'Unpaid',
+      status: json['status']?.toString() ?? 'Unpaid',
       totalAmount: double.tryParse(json['total_amount']?.toString() ?? '') ?? 
                    (json['totalAmount'] as num?)?.toDouble() ?? 0.0,
+      bankAccountId: json['bank_account_id']?.toString() ?? json['bankAccountId']?.toString(),
     );
   }
 
   Map<String, dynamic> toJson() {
     return {
       'id': id,
-      'invoiceNo': invoiceNo,
-      'clientName': clientName,
-      'clientEmail': clientEmail,
-      'clientGstin': clientGstin,
-      'billingAddress': billingAddress,
-      'shippingAddress': shippingAddress,
+      'invoice_number': invoiceNo,
+      'client_name': clientName,
+      'client_email': clientEmail,
+      'client_gstin': clientGstin,
+      'billing_address': billingAddress,
+      'shipping_address': shippingAddress,
       'items': items.map((x) => x.toJson()).toList(),
-      'paymentMode': paymentMode,
-      'paidAmount': paidAmount,
-      'dueAmount': dueAmount,
-      'redeemedPoints': redeemedPoints,
-      'dueDate': dueDate.toIso8601String(),
+      'payment_mode': paymentMode,
+      'paid_amount': paidAmount,
+      'due_amount': dueAmount,
+      'redeemed_points': redeemedPoints,
+      'due_date': dueDate.toIso8601String(),
       'status': status,
-      'totalAmount': totalAmount,
+      'total_amount': totalAmount,
+      'bank_account_id': bankAccountId,
     };
   }
 }

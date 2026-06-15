@@ -92,7 +92,10 @@ class ReportsApiService {
   /// Consolidated Dynamic Report Details fetcher matching all 43 web dashboard report IDs
   Future<dynamic> fetchReportDetails(int reportId) async {
     try {
-      if (reportId == 1 || reportId == 13 || reportId == 30 || reportId == 35) {
+      if (reportId == 1) {
+        final res = await _apiService.get('/billing/invoices');
+        return _extractDataListOrMap(res);
+      } else if (reportId == 13 || reportId == 30 || reportId == 35) {
         final res = await _apiService.get('/reports/sales');
         return _extractDataListOrMap(res);
       } else if (reportId == 2 || reportId == 36) {
@@ -104,12 +107,27 @@ class ReportsApiService {
       } else if (reportId == 4 || reportId == 5 || reportId == 6 || reportId == 16 || reportId == 34) {
         final res = await _apiService.get('/stock');
         return _extractDataListOrMap(res);
-      } else if (reportId == 7 || reportId == 9 || reportId == 18 || reportId == 41) {
+      } else if (reportId == 7 || reportId == 9 || reportId == 18) {
         final res = await _apiService.get('/customers');
         return _extractDataListOrMap(res);
-      } else if (reportId == 8 || reportId == 17 || reportId == 42 || reportId == 43) {
+      } else if (reportId == 8 || reportId == 17) {
         final res = await _apiService.get('/suppliers');
         return _extractDataListOrMap(res);
+      } else if (reportId == 32) {
+        final res = await _apiService.get('/reports/trial-balance');
+        return _extractDataMap(res);
+      } else if (reportId == 39) {
+        final res = await _apiService.get('/reports/gst-rate');
+        return _extractDataListOrMap(res);
+      } else if (reportId == 40) {
+        final res = await _apiService.get('/reports/form27eq');
+        return _extractDataListOrMap(res);
+      } else if (reportId == 41) {
+        final res = await _apiService.get('/reports/tcs');
+        return _extractDataListOrMap(res);
+      } else if (reportId == 42 || reportId == 43) {
+        final res = await _apiService.get('/reports/tds');
+        return _extractDataMap(res);
       } else if (reportId == 10) {
         final res = await _apiService.get('/reports/profit-loss');
         return _extractDataMap(res);
@@ -129,7 +147,7 @@ class ReportsApiService {
         final res = await _apiService.get('/expenses');
         return _extractDataListOrMap(res);
       } else if (reportId == 20) {
-        final sales = await _apiService.get('/reports/sales');
+        final sales = await _apiService.get('/billing/invoices');
         final expenses = await _apiService.get('/expenses');
         return {
           'inflow': _extractDataListOrMap(sales),
@@ -198,7 +216,7 @@ class ReportsApiService {
           return _extractDataListOrMap(res);
         }
       } else if (reportId == 28) {
-        final sales = await _apiService.get('/reports/sales');
+        final sales = await _apiService.get('/billing/invoices');
         final expenses = await _apiService.get('/expenses');
         final salesList = _extractDataListOrMap(sales);
         final expensesList = _extractDataListOrMap(expenses);
@@ -208,8 +226,8 @@ class ReportsApiService {
           if (s is Map) {
             combined.add({
               'date': s['date'] ?? s['created_at'] ?? '',
-              'desc': 'Sales Invoice: ${s['order_number'] ?? ''}',
-              'inflow': double.tryParse(s['grand_total']?.toString() ?? '') ?? 0.0,
+              'desc': 'Sales Invoice: ${s['invoice_number'] ?? s['order_number'] ?? ''}',
+              'inflow': double.tryParse(s['total_amount']?.toString() ?? s['grand_total']?.toString() ?? '') ?? 0.0,
               'outflow': 0.0,
             });
           }
@@ -227,7 +245,7 @@ class ReportsApiService {
         combined.sort((a, b) => (b['date']?.toString() ?? '').compareTo(a['date']?.toString() ?? ''));
         return combined;
       } else if (reportId == 29) {
-        final sales = await _apiService.get('/reports/sales');
+        final sales = await _apiService.get('/billing/invoices');
         final expenses = await _apiService.get('/expenses');
         final purchases = await _apiService.get('/purchases');
         final salesList = _extractDataListOrMap(sales);
@@ -240,8 +258,8 @@ class ReportsApiService {
             combined.add({
               'date': s['date'] ?? s['created_at'] ?? '',
               'type': 'Sale',
-              'party': s['customer'] ?? 'Walk-in',
-              'total': double.tryParse(s['grand_total']?.toString() ?? '') ?? 0.0,
+              'party': s['client_name'] ?? s['customer'] ?? 'Walk-in',
+              'total': double.tryParse(s['total_amount']?.toString() ?? s['grand_total']?.toString() ?? '') ?? 0.0,
             });
           }
         }

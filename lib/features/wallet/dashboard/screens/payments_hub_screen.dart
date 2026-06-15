@@ -495,9 +495,19 @@ class _PaymentsHubScreenState extends State<PaymentsHubScreen> with AutomaticKee
   Widget _buildCategoryGrid(bool isWide, BuildContext context) {
     final categories = [
       {
-        "label": "Segregation",
-        "icon": Icons.track_changes_rounded,
+        "label": "People",
+        "icon": Icons.people_rounded,
+        "color": Colors.indigo,
+      },
+      {
+        "label": "Wallet",
+        "icon": Icons.account_balance_wallet_rounded,
         "color": Colors.blue,
+      },
+      {
+        "label": "Transactions",
+        "icon": Icons.receipt_long_rounded,
+        "color": Colors.green,
       },
       {
         "label": "Split & Collect",
@@ -505,14 +515,24 @@ class _PaymentsHubScreenState extends State<PaymentsHubScreen> with AutomaticKee
         "color": Colors.orange,
       },
       {
-        "label": "Payment Plan",
+        "label": "Collect",
         "icon": Icons.event_note_rounded,
-        "color": Colors.green,
+        "color": Colors.teal,
       },
       {
-        "label": "Vault Limits",
+        "label": "Payment Requests",
+        "icon": Icons.request_quote_rounded,
+        "color": Colors.pink,
+      },
+      {
+        "label": "Rewards",
         "icon": Icons.stars_rounded,
         "color": Colors.amber,
+      },
+      {
+        "label": "Offers",
+        "icon": Icons.local_offer_rounded,
+        "color": Colors.deepOrange,
       },
     ];
 
@@ -531,34 +551,48 @@ class _PaymentsHubScreenState extends State<PaymentsHubScreen> with AutomaticKee
         final cat = categories[index];
         return InkWell(
           onTap: () {
-            if (cat["label"] == "Segregation") {
+            final String label = cat["label"] as String;
+            if (label == "People") {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const PeopleNetworkScreen(),
+                ),
+              ).then((_) => _loadPaymentsData());
+            } else if (label == "Wallet") {
               Navigator.push(
                 context,
                 MaterialPageRoute(
                   builder: (context) => const SegregatedWalletScreen(),
                 ),
               ).then((_) => _loadPaymentsData());
-            } else if (cat["label"] == "Payment Plan") {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const PaymentPlanScreen(),
-                ),
-              ).then((_) => _loadPaymentsData());
-            } else if (cat["label"] == "Split & Collect") {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const SplitCollectScreen(),
-                ),
-              ).then((_) => _loadPaymentsData());
-            } else {
+            } else if (label == "Transactions") {
               Navigator.push(
                 context,
                 MaterialPageRoute(
                   builder: (context) => const WalletDashboardScreen(),
                 ),
               ).then((_) => _loadPaymentsData());
+            } else if (label == "Split & Collect") {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const SplitCollectScreen(),
+                ),
+              ).then((_) => _loadPaymentsData());
+            } else if (label == "Collect") {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const PaymentPlanScreen(),
+                ),
+              ).then((_) => _loadPaymentsData());
+            } else if (label == "Payment Requests") {
+              _showPaymentRequestsSheet(context);
+            } else if (label == "Rewards") {
+              _showRewardsSheet(context);
+            } else if (label == "Offers") {
+              _showOffersSheet(context);
             }
           },
           borderRadius: BorderRadius.circular(20),
@@ -886,6 +920,264 @@ class _PaymentsHubScreenState extends State<PaymentsHubScreen> with AutomaticKee
           ),
         ),
       ],
+    );
+  }
+
+  void _showRewardsSheet(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (context) {
+        return Container(
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text("Loyalty Rewards", style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: textMain)),
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFEA580C), Color(0xFFF59E0B)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: const [
+                    Text("ACTIVE LOYALTY POINTS BALANCE", style: TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.5)),
+                    SizedBox(height: 8),
+                    Text("2,850 Points", style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900)),
+                    SizedBox(height: 4),
+                    Text("Equivalent to ₹285.00 cash credit value", style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.bold)),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
+              const Text("HOW TO EARN POINTS", style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: textSub, letterSpacing: 1)),
+              const SizedBox(height: 12),
+              _buildRewardRuleTile(Icons.shopping_bag_rounded, "Sales Invoices Settlement", "Earn 1.5% equivalent points on every cleared client receipt"),
+              _buildRewardRuleTile(Icons.payment_rounded, "Prompt Vendor Settlement", "Settle purchase ledger bills within 7 days to trigger 100 bonus pts"),
+              _buildRewardRuleTile(Icons.people_alt_rounded, "B2B Partner Referrals", "Earn 500 bonus points for onboarding verified enterprise contacts"),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: ElevatedButton(
+                  onPressed: () {
+                    Navigator.pop(context);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text("Points redemption submitted to processing queue!"), backgroundColor: primary),
+                    );
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: primary,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  ),
+                  child: const Text("Redeem Stored Points", style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildRewardRuleTile(IconData icon, String title, String desc) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(10)),
+            child: Icon(icon, color: primary, size: 16),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: textMain)),
+                const SizedBox(height: 2),
+                Text(desc, style: const TextStyle(fontSize: 10.5, color: textSub, fontWeight: FontWeight.w500)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showOffersSheet(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (context) {
+        return Container(
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text("Promotions & Offers", style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: textMain)),
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              const Text("ACTIVE ENTERPRISE COUPONS", style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: textSub, letterSpacing: 1)),
+              const SizedBox(height: 12),
+              _buildCouponTile("FESTIVE10", "10% off sales invoice discount up to ₹1,500.00", "Valid until July 31, 2026"),
+              _buildCouponTile("B2B500", "Flat ₹500.00 cashback on purchasing supplies value above ₹25,000.00", "Valid until June 30, 2026"),
+              _buildCouponTile("PROMO18", "Exclusive GST waiver configuration for newly onboarded clients", "First 3 invoices"),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildCouponTile(String code, String desc, String validity) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(code, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: primary)),
+                const SizedBox(height: 4),
+                Text(desc, style: const TextStyle(fontSize: 11.5, color: textMain, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 2),
+                Text(validity, style: const TextStyle(fontSize: 10, color: textSub, fontWeight: FontWeight.w500)),
+              ],
+            ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.copy_rounded, color: textSub, size: 18),
+            onPressed: () {
+              // Mock copy
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showPaymentRequestsSheet(BuildContext context) {
+    final reqAmountController = TextEditingController();
+    final reqPartyController = TextEditingController();
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (context) {
+        return Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+          child: Container(
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+            ),
+            padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text("Payment Requests", style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: textMain)),
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                const Text("GENERATE NEW UPI COLLECT REQUEST", style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: textSub, letterSpacing: 1)),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: reqPartyController,
+                  decoration: InputDecoration(
+                    labelText: "Client / Partner Name",
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: reqAmountController,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    labelText: "Amount (₹)",
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: ElevatedButton(
+                    onPressed: () {
+                      final party = reqPartyController.text.trim();
+                      final amount = reqAmountController.text.trim();
+                      if (party.isEmpty || amount.isEmpty) return;
+                      Navigator.pop(context);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text("Collect request of ₹$amount generated and shared with $party!"), backgroundColor: primary),
+                      );
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: primary,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    ),
+                    child: const Text("Generate Request", style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 

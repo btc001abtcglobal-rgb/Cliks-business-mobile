@@ -1392,32 +1392,58 @@ class _ProductsScreenState extends State<ProductsScreen> {
                           children: [
                             _buildMiniActionIcon(Icons.add_rounded, () {
                               if (isPhysical) {
-                                setState(() {
-                                  p.stockCount++;
+                                final int newQty = p.stockCount + 1;
+                                final updatedPayload = p.toJson();
+                                updatedPayload['quantity'] = newQty;
+                                ApiService().put('/products/${p.code}', body: updatedPayload).then((_) {
+                                  setState(() {
+                                    p.stockCount = newQty;
+                                  });
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Incremented ${p.name} stock level to $newQty!'),
+                                      backgroundColor: const Color(0xFF10B981),
+                                      duration: const Duration(seconds: 1),
+                                      behavior: SnackBarBehavior.floating,
+                                    ),
+                                  );
+                                }).catchError((e) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Failed to update stock: $e'),
+                                      backgroundColor: Colors.red,
+                                      behavior: SnackBarBehavior.floating,
+                                    ),
+                                  );
                                 });
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text('Incremented ${p.name} stock level to ${p.stockCount}!'),
-                                    backgroundColor: const Color(0xFF10B981),
-                                    duration: const Duration(seconds: 1),
-                                    behavior: SnackBarBehavior.floating,
-                                  ),
-                                );
                               }
                             }),
                             _buildMiniActionIcon(Icons.remove_rounded, () {
                               if (isPhysical && p.stockCount > 0) {
-                                setState(() {
-                                  p.stockCount--;
+                                final int newQty = p.stockCount - 1;
+                                final updatedPayload = p.toJson();
+                                updatedPayload['quantity'] = newQty;
+                                ApiService().put('/products/${p.code}', body: updatedPayload).then((_) {
+                                  setState(() {
+                                    p.stockCount = newQty;
+                                  });
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Decremented ${p.name} stock level to $newQty!'),
+                                      backgroundColor: const Color(0xFFEF4444),
+                                      duration: const Duration(seconds: 1),
+                                      behavior: SnackBarBehavior.floating,
+                                    ),
+                                  );
+                                }).catchError((e) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Failed to update stock: $e'),
+                                      backgroundColor: Colors.red,
+                                      behavior: SnackBarBehavior.floating,
+                                    ),
+                                  );
                                 });
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text('Decremented ${p.name} stock level to ${p.stockCount}!'),
-                                    backgroundColor: const Color(0xFFEF4444),
-                                    duration: const Duration(seconds: 1),
-                                    behavior: SnackBarBehavior.floating,
-                                  ),
-                                );
                               }
                             }),
                           ],
