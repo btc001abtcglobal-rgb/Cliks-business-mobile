@@ -95,6 +95,7 @@ class _POSBillingScreenState extends State<POSBillingScreen> {
 
   // Billing configurations
   double _discountFlat = 0.0;
+  double _gstRatePercent = 0.0;
   // Note: GST rate is per-product from product.taxPercentage; no global override
 
   final TextEditingController _discountController = TextEditingController(text: "0");
